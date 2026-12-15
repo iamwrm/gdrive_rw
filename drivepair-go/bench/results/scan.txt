@@ -1,0 +1,11 @@
+goos: linux
+goarch: amd64
+pkg: drivepair
+cpu: Intel(R) Xeon(R) 6975P-C
+BenchmarkCleanScan/files_1000-2         	      10	   1834347 ns/op	  803509 B/op	    6185 allocs/op
+BenchmarkCleanScan/files_1000-2         	      10	   1781660 ns/op	  803788 B/op	    6184 allocs/op
+BenchmarkCleanScan/files_10000-2        	      10	  23578697 ns/op	 7602796 B/op	   61600 allocs/op
+BenchmarkCleanScan/files_10000-2        	      10	  23984280 ns/op	 7607744 B/op	   61601 allocs/op
+BenchmarkCleanScan/files_50000-2        	      10	 128831492 ns/op	36163657 B/op	  307796 allocs/op
+BenchmarkCleanScan/files_50000-2        	      10	 131582454 ns/op	36166152 B/op	  307797 allocs/op
+PASS

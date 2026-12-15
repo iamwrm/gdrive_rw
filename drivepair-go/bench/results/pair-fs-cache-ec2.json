@@ -1,0 +1,2152 @@
+{
+  "ec2": "private EC2 host",
+  "workspace": "isolated benchmark workspace",
+  "date": "2026-12-14",
+  "kernel": "6.12.118+deb13-cloud-amd64",
+  "arch": "x86_64",
+  "vcpus": 2,
+  "filesystem": "ext4",
+  "toolchain": "go version go1.27.5 linux/amd64",
+  "scope": "Linux x86-64 kernel FUSE in isolated HOME with loopback mock Drive. No live requests or deployment.",
+  "production_go_lines": {
+    "before": {
+      "pair_linux.go": 475,
+      "pairdata_linux.go": 224,
+      "pairfs_linux.go": 413,
+      "pairlog_linux.go": 377,
+      "pairwrite_linux.go": 284
+    },
+    "after": {
+      "pair_linux.go": 483,
+      "pairdata_linux.go": 224,
+      "pairfs_linux.go": 447,
+      "pairlog_linux.go": 377,
+      "pairwrite_linux.go": 284
+    }
+  },
+  "sha256": {
+    "before": {
+      "bench/fs-ec2.sh": "2cd06a315a4e52b426501b7201c3ade293e48ac49eae09a7e600972a856cab77",
+      "bench/fs.py": "4f3d2aa3ce842a43712e2e4741c260dda807d24f09da9a8fe309deb84dc681ff",
+      "bench/fs_ablate.py": "77420ce4eb9383e235dc1d012477c8105ddd965040d184e7faf60dc07d2d4787",
+      "bench/worktree.py": "3578c8fd5d31a7bb74aafe58b23d9b48163541799086f1e294351f9c17f99f0f",
+      "cache.go": "8de4be2841f3c881b1965a56bc02884a1a39e3f1383affb411182aa7903b216e",
+      "changes_linux.go": "cda31173dedd4806f28458ed189c63be9668a4ca7a667befe2d9e7d0fa9a5a34",
+      "changes_linux_test.go": "36bfddd5377d3ce04986b0147cd59a3194fc61e8d3b5ee8f614b3a459ade10f0",
+      "client_linux_test.go": "779d761be2d49254429895f97cf6aef037ec3646d8dca2d2b6c87bab3b11660c",
+      "desktop.go": "18e0df1f964264a7b2060221992f36a258ae0d0cc0f1b51c036837379878c26a",
+      "drive.go": "621d327f3e307d1bab6ca5711cc6ad37ab23135abf2d643ed3c7523cb93cc188",
+      "go.mod": "9ca056013f475a5f12f51213ee56add707712a60c8877466759dd392d8c7386e",
+      "go.sum": "645a1b7b1e1d9625e3d66dd24822054a7a45199859e893b824ebb03c1d3f293a",
+      "handle_linux.go": "d8f64d5af4b9007d1db299ee3047b3b42d62cea0eb0c235675ed64e0dad304d0",
+      "listing_linux.go": "786500ffdbc54a4cab788403532aed42b6087ad4250936d8fc1581dab82b5209",
+      "listing_linux_test.go": "360f2532e0a46005914d56e37e2bba3b8adc27246be1b33bb74b9b9ab1087709",
+      "main.go": "7073ca72f47477dcbb8f52be6173c2445909d6102d6cc77c7f62b69bfcd2a9c9",
+      "mount_linux.go": "63dfb109c483905efad3e7aa3d4e4c827fdb6ae148390370dabd9be948fcd07c",
+      "notify_linux.go": "0830251736e62c4906fd549d91847af256bb2e31cfb7841a41f8ef84c5dc4132",
+      "pair_linux.go": "3706f80dc9c3e51aaaeab54d53a814f1f7e3bbcdc36c906f0eed517ad1d944e9",
+      "pair_linux_test.go": "f15f3c9560bfbb33a85d09323b092cb55cf110969b89c0d52b8ae0b9b5d4c23f",
+      "pairdata_linux.go": "4e7a6f4b4cb0bd1ad66ab92ff1bce3ba50ad0bf1cce0a201e66eb31c5e18c63b",
+      "pairfs_linux.go": "19efff1d47527902a00bdc74b755763d4550d0e2d0c2d06de5a4f3de7f1bdf32",
+      "pairlog_linux.go": "c63c7f2866c9861e132b50140de4cfa63e600b862ad9981e80e736d5227b0beb",
+      "pairlog_linux_test.go": "83db954d95f014a753d3cc06746fac721566b2b2a9a25c0f248447f5e84a7525",
+      "pairwrite_linux.go": "eb3d72201f5a61f70f02cd0c1de8114e19ce3c94fce8ecb51219334379bceb58",
+      "push_linux.go": "27b73ad631c2395101e987b4c8a3a7886bebf6d5ff98c2ea5465f89211bca94f",
+      "queue_linux.go": "3b621ff50b1303b015b60e79916674046928057f45f9dc88d42d045c85a6b75d",
+      "queue_linux_test.go": "1f224b91a9243bd8ccaa5f9184ef1c89c4d3364b550475e96c5c0828164ae4db",
+      "scan_linux_test.go": "31ca9a2ec8b31cedbe03ad6244e785612eec4dac013c2ba56422007747f227ff",
+      "trace_linux.go": "d3e7e2664c27c6ed381c3f1e1f1deb461efa51791eba8fa4cf0a5131e79cda5c",
+      "v4_linux.go": "ceb1abe0e2dcb1b20ed732755532f0d369402098fa8c30d63e78739c69c40fed",
+      "v4_linux_test.go": "9654ccae8f96aac5cb06faae6fe6bccf3768486edbd24645c4b896ee54b21de7",
+      "workspace_linux.go": "64c48b732b7720d52689066509129a31b5c63c8a3fc74081c39bc80d4bb87c66",
+      "workspace_linux_test.go": "aa11edd290e0e39cb3d1a078496eda806da7954e33c6e51d86c2935e26ea842f"
+    },
+    "after": {
+      "bench/fs-ec2.sh": "4be80f99fa33ebd204b2121ef093b525dbb5b5cbc384a85dfd5f19e057d42804",
+      "bench/fs.py": "3ba7cfeaac180486336dcc5fe057a947adbcee6be54e84b8b8572cba148af955",
+      "bench/fs_ablate.py": "4c5cf0676c1db8155eb8f9d9667562fef0f96fb19f3b6bc2bc93ec182fc07c4c",
+      "bench/fs_cache.py": "95ae45e8635a19fd75d9167fec59eb28705b54946b3edcd9cd5ec8d3c562af29",
+      "bench/worktree.py": "3578c8fd5d31a7bb74aafe58b23d9b48163541799086f1e294351f9c17f99f0f",
+      "cache.go": "8de4be2841f3c881b1965a56bc02884a1a39e3f1383affb411182aa7903b216e",
+      "changes_linux.go": "cda31173dedd4806f28458ed189c63be9668a4ca7a667befe2d9e7d0fa9a5a34",
+      "changes_linux_test.go": "36bfddd5377d3ce04986b0147cd59a3194fc61e8d3b5ee8f614b3a459ade10f0",
+      "client_linux_test.go": "779d761be2d49254429895f97cf6aef037ec3646d8dca2d2b6c87bab3b11660c",
+      "desktop.go": "18e0df1f964264a7b2060221992f36a258ae0d0cc0f1b51c036837379878c26a",
+      "drive.go": "621d327f3e307d1bab6ca5711cc6ad37ab23135abf2d643ed3c7523cb93cc188",
+      "go.mod": "9ca056013f475a5f12f51213ee56add707712a60c8877466759dd392d8c7386e",
+      "go.sum": "645a1b7b1e1d9625e3d66dd24822054a7a45199859e893b824ebb03c1d3f293a",
+      "handle_linux.go": "d8f64d5af4b9007d1db299ee3047b3b42d62cea0eb0c235675ed64e0dad304d0",
+      "listing_linux.go": "786500ffdbc54a4cab788403532aed42b6087ad4250936d8fc1581dab82b5209",
+      "listing_linux_test.go": "360f2532e0a46005914d56e37e2bba3b8adc27246be1b33bb74b9b9ab1087709",
+      "main.go": "7073ca72f47477dcbb8f52be6173c2445909d6102d6cc77c7f62b69bfcd2a9c9",
+      "mount_linux.go": "63dfb109c483905efad3e7aa3d4e4c827fdb6ae148390370dabd9be948fcd07c",
+      "notify_linux.go": "0830251736e62c4906fd549d91847af256bb2e31cfb7841a41f8ef84c5dc4132",
+      "pair_linux.go": "abf5c6c8ab2cdaa3877c71e57b24aef6c994f975a18efb674fcdfbe9b4dbb772",
+      "pair_linux_test.go": "2a0bf70c4e999884d72f8c12fcb09bbcc69f260b093ce33e404b9960f4cabf44",
+      "pairdata_linux.go": "ec236f15b80c33cf03dc0404ff7cca5ab7ad28b255ba333377c793f40718a424",
+      "pairfs_linux.go": "e6bdb6c12861b9ccdc6bd402a540b82eb59b6ed1f3feffe39e19204f73bf3943",
+      "pairlog_linux.go": "c63c7f2866c9861e132b50140de4cfa63e600b862ad9981e80e736d5227b0beb",
+      "pairlog_linux_test.go": "9bf426f7c629443843b122461cfd52e729250c0e4bbb11b437eb95ac3108ef55",
+      "pairwrite_linux.go": "eb3d72201f5a61f70f02cd0c1de8114e19ce3c94fce8ecb51219334379bceb58",
+      "push_linux.go": "27b73ad631c2395101e987b4c8a3a7886bebf6d5ff98c2ea5465f89211bca94f",
+      "queue_linux.go": "3b621ff50b1303b015b60e79916674046928057f45f9dc88d42d045c85a6b75d",
+      "queue_linux_test.go": "1f224b91a9243bd8ccaa5f9184ef1c89c4d3364b550475e96c5c0828164ae4db",
+      "scan_linux_test.go": "31ca9a2ec8b31cedbe03ad6244e785612eec4dac013c2ba56422007747f227ff",
+      "trace_linux.go": "d3e7e2664c27c6ed381c3f1e1f1deb461efa51791eba8fa4cf0a5131e79cda5c",
+      "v4_linux.go": "ceb1abe0e2dcb1b20ed732755532f0d369402098fa8c30d63e78739c69c40fed",
+      "v4_linux_test.go": "9654ccae8f96aac5cb06faae6fe6bccf3768486edbd24645c4b896ee54b21de7",
+      "workspace_linux.go": "64c48b732b7720d52689066509129a31b5c63c8a3fc74081c39bc80d4bb87c66",
+      "workspace_linux_test.go": "aa11edd290e0e39cb3d1a078496eda806da7954e33c6e51d86c2935e26ea842f"
+    }
+  },
+  "checks": [
+    "go mod verify",
+    "go build .",
+    "go vet ./...",
+    "go test -count=2 ./...",
+    "go test -race -count=2 ./...",
+    "sh -n bench/fs-ec2.sh",
+    "gofmt clean for pair*linux*.go"
+  ],
+  "notes": [
+    "Before is the original source in this run. Timed cache control uses the original mount helper with identical probe code and omits the new untimed mutation checks; the old version failed the rewind-after-unlink regression.",
+    "cache: normal includes publisher; local and each one-change test overlay stop the publisher. 1000 names, 64 distinct 1 KiB files. Units ms. A single observation is not a distribution.",
+    "ls is GNU ls -1U --color=never. ls_long is ls -lnU --color=never. Idle observation after 1.1s. Includes subprocess startup and cwd change.",
+    "All final variants verify sizes, no media on metadata access, no API delta on warm operations or offline remount, cross-directory mutation visibility and unlinked fd reads.",
+    "base is the initial no-publisher matrix on original code. Its first native control was slow; use final ablation.native for the warmed same-driver comparison. no_record and no_force are diagnostic only.",
+    "An early buffered race run hit a busy unmount/kill timeout. Its isolated test mount and connection were cleaned up. Final harness waits for go-fuse readiness; final race and non-race runs passed.",
+    "control-repeat and strict-repeat are a second consecutive pair of 20x50 mixed runs. Loopback latency and device latency vary."
+  ],
+  "before": {
+    "rounds": 20,
+    "files_per_language": 50,
+    "buffered": false,
+    "native_type": "ext4",
+    "native_cold_hint_4_parallel_reads_ms": 15.50679499632679,
+    "native_warm_4MiB_ms": 0.349,
+    "native": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.348,
+        "p95_ms": 0.387
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 0.559,
+        "p95_ms": 0.593
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 3.066,
+        "p95_ms": 3.264
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 3.094,
+        "p95_ms": 3.198
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 0.607,
+        "p95_ms": 0.661
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 0.923,
+        "p95_ms": 1.057
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 7.722,
+        "p95_ms": 9.583
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 8.171,
+        "p95_ms": 8.885
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 26.109,
+        "p95_ms": 26.399
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "cold_list_ms": 2.254,
+    "cold_4_parallel_reads_ms": 31.944274000125006,
+    "warm_4MiB_ms": 1.558,
+    "warm_list_ms": 0.121,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.636,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 29.239663999760523,
+    "10_atomic_saves_cloud_ms": 821.3892900021165,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "fs": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.916,
+        "p95_ms": 1.06
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 5.483,
+        "p95_ms": 7.488
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 3.027,
+        "p95_ms": 3.193
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 4.469,
+        "p95_ms": 5.114
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 118.68,
+        "p95_ms": 139.47
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 16.357,
+        "p95_ms": 16.999
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 17.723,
+        "p95_ms": 32.445
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 13.651,
+        "p95_ms": 14.741
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 178.141,
+        "p95_ms": 189.071
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "workload_foreground_s": 7.569038050998643,
+    "workload_cloud_s": 7.576835612002469,
+    "workload_api": {
+      "GET": 634,
+      "PATCH": 1,
+      "commits": 161,
+      "upload_bytes": 35591,
+      "POST": 160
+    },
+    "daemon_before": {
+      "cpu_s": 0.01,
+      "peak_rss_kib": 21204,
+      "read_bytes": 0,
+      "write_bytes": 2240512
+    },
+    "daemon_after": {
+      "cpu_s": 1.13,
+      "peak_rss_kib": 23812,
+      "read_bytes": 0,
+      "write_bytes": 71581696
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 653,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 5,
+      "commits": 166,
+      "upload_bytes": 2132762,
+      "POST": 161,
+      "PUT": 1
+    },
+    "children_maxrss_kib": 55228
+  },
+  "base": {
+    "native": {
+      "foreground_s": 3.251912968000397,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.339,
+          "p95_ms": 0.426
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 0.541,
+          "p95_ms": 0.563
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 49.91,
+          "p95_ms": 100.044
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 78.553,
+          "p95_ms": 115.208
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 0.598,
+          "p95_ms": 0.649
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 0.46,
+          "p95_ms": 0.608
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 4.549,
+          "p95_ms": 4.953
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 8.307,
+          "p95_ms": 8.825
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 26.366,
+          "p95_ms": 26.858
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {},
+      "daemon_after": {},
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.10367061199940508,
+        "saves_s": 4938.718795283451,
+        "p50_ms": 3.138442501949612,
+        "p95_ms": 3.950119993533008
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.14887543599616038,
+        "saves_s": 6448.343835747082,
+        "p50_ms": 6.92740499653155,
+        "p95_ms": 9.488496005360503
+      }
+    },
+    "local": {
+      "foreground_s": 7.044828076999693,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.911,
+          "p95_ms": 1.019
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.504,
+          "p95_ms": 7.503
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 3.102,
+          "p95_ms": 3.321
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 4.499,
+          "p95_ms": 5.667
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 94.814,
+          "p95_ms": 105.051
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 16.149,
+          "p95_ms": 16.871
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 17.378,
+          "p95_ms": 18.318
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 13.654,
+          "p95_ms": 14.524
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 177.67,
+          "p95_ms": 189.797
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14760,
+        "read_bytes": 0,
+        "write_bytes": 4206592
+      },
+      "daemon_after": {
+        "cpu_s": 0.85,
+        "peak_rss_kib": 20208,
+        "read_bytes": 0,
+        "write_bytes": 67571712
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.2865976329994737,
+        "saves_s": 1786.4767222307805,
+        "p50_ms": 6.95527899733861,
+        "p95_ms": 23.41801399597898
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.3273925899993628,
+        "saves_s": 2932.259401478416,
+        "p50_ms": 10.306274500180734,
+        "p95_ms": 33.43181400123285
+      }
+    },
+    "buffered": {
+      "foreground_s": 1.7621679560033954,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.826,
+          "p95_ms": 0.888
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.471,
+          "p95_ms": 7.659
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 1.285,
+          "p95_ms": 1.437
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 2.622,
+          "p95_ms": 3.388
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 6.52,
+          "p95_ms": 26.822
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 3.186,
+          "p95_ms": 4.425
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 7.999,
+          "p95_ms": 8.403
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 10.772,
+          "p95_ms": 11.321
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 40.154,
+          "p95_ms": 59.952
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14796,
+        "read_bytes": 0,
+        "write_bytes": 4206592
+      },
+      "daemon_after": {
+        "cpu_s": 0.4,
+        "peak_rss_kib": 20460,
+        "read_bytes": 0,
+        "write_bytes": 67571712
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.1861288340005558,
+        "saves_s": 2750.7828260422625,
+        "p50_ms": 3.3551039960002527,
+        "p95_ms": 21.036292004282586
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.22593168900493765,
+        "saves_s": 4249.071939523365,
+        "p50_ms": 7.8001765032240655,
+        "p95_ms": 28.41022099892143
+      }
+    },
+    "no_force": {
+      "foreground_s": 1.602372880995972,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.908,
+          "p95_ms": 1.017
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.495,
+          "p95_ms": 6.457
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 0.34,
+          "p95_ms": 0.596
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 0.749,
+          "p95_ms": 1.257
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 6.258,
+          "p95_ms": 21.607
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 3.404,
+          "p95_ms": 14.406
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 3.271,
+          "p95_ms": 8.914
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 10.458,
+          "p95_ms": 11.145
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 40.207,
+          "p95_ms": 54.983
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14716,
+        "read_bytes": 0,
+        "write_bytes": 4206592
+      },
+      "daemon_after": {
+        "cpu_s": 0.39,
+        "peak_rss_kib": 20240,
+        "read_bytes": 0,
+        "write_bytes": 67571712
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.165494603003026,
+        "saves_s": 3093.7564773072286,
+        "p50_ms": 0.21351149916881695,
+        "p95_ms": 23.64711800328223
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.22133226699952502,
+        "saves_s": 4337.370294056855,
+        "p50_ms": 0.345535998349078,
+        "p95_ms": 35.079777997452766
+      }
+    },
+    "no_record": {
+      "foreground_s": 1.4072981780045666,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.872,
+          "p95_ms": 1.329
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.481,
+          "p95_ms": 9.472
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 0.268,
+          "p95_ms": 0.329
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 0.534,
+          "p95_ms": 0.598
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 5.213,
+          "p95_ms": 5.702
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 3.398,
+          "p95_ms": 6.813
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 2.953,
+          "p95_ms": 3.765
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 10.549,
+          "p95_ms": 11.261
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 37.931,
+          "p95_ms": 39.395
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14704,
+        "read_bytes": 0,
+        "write_bytes": 4198400
+      },
+      "daemon_after": {
+        "cpu_s": 0.29,
+        "peak_rss_kib": 18056,
+        "read_bytes": 0,
+        "write_bytes": 4227072
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.06374141300329939,
+        "saves_s": 8032.45450447573,
+        "p50_ms": 0.20218999634380452,
+        "p95_ms": 8.884872004273348
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.08704763200512389,
+        "saves_s": 11028.444747853584,
+        "p50_ms": 0.6708270011586137,
+        "p95_ms": 12.82232200173894
+      }
+    }
+  },
+  "ablation": {
+    "native": {
+      "foreground_s": 0.9616191930035711,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.345,
+          "p95_ms": 0.396
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 0.551,
+          "p95_ms": 0.584
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 1.498,
+          "p95_ms": 1.657
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 1.548,
+          "p95_ms": 1.724
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 0.599,
+          "p95_ms": 0.66
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 0.827,
+          "p95_ms": 1.006
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 7.829,
+          "p95_ms": 8.157
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 8.271,
+          "p95_ms": 9.109
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 26.084,
+          "p95_ms": 26.526
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {},
+      "daemon_after": {},
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.17628565400082152,
+        "saves_s": 2904.377006183464,
+        "p50_ms": 5.05848649845575,
+        "p95_ms": 10.234242996375542
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.16536911200091708,
+        "saves_s": 5805.195349870876,
+        "p50_ms": 7.880381501308875,
+        "p95_ms": 9.393330001330469
+      }
+    },
+    "local": {
+      "foreground_s": 6.994103386998177,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.482,
+          "p95_ms": 0.575
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.529,
+          "p95_ms": 7.857
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 3.112,
+          "p95_ms": 3.334
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 4.367,
+          "p95_ms": 5.006
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 94.046,
+          "p95_ms": 98.814
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 15.942,
+          "p95_ms": 16.539
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 17.287,
+          "p95_ms": 19.386
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 13.319,
+          "p95_ms": 14.379
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 177.066,
+          "p95_ms": 184.947
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14688,
+        "read_bytes": 0,
+        "write_bytes": 4206592
+      },
+      "daemon_after": {
+        "cpu_s": 0.81,
+        "peak_rss_kib": 20356,
+        "read_bytes": 0,
+        "write_bytes": 67571712
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.2885849890008103,
+        "saves_s": 1774.1740544881993,
+        "p50_ms": 6.449051503295777,
+        "p95_ms": 41.77120999520412
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.2948003570054425,
+        "saves_s": 3256.441103910457,
+        "p50_ms": 8.919343999878038,
+        "p95_ms": 34.53291799814906
+      }
+    },
+    "buffered": {
+      "foreground_s": 1.694587648002198,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.415,
+          "p95_ms": 0.499
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.489,
+          "p95_ms": 7.631
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 1.252,
+          "p95_ms": 2.398
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 2.415,
+          "p95_ms": 2.816
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 5.765,
+          "p95_ms": 23.508
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 2.936,
+          "p95_ms": 16.383
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 5.709,
+          "p95_ms": 7.245
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 10.198,
+          "p95_ms": 10.874
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 39.368,
+          "p95_ms": 61.903
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14672,
+        "read_bytes": 0,
+        "write_bytes": 4206592
+      },
+      "daemon_after": {
+        "cpu_s": 0.37,
+        "peak_rss_kib": 20272,
+        "read_bytes": 0,
+        "write_bytes": 67571712
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.13293512700329302,
+        "saves_s": 3851.502695651819,
+        "p50_ms": 2.529104498535162,
+        "p95_ms": 16.952609999862034
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.25109415000042645,
+        "saves_s": 3823.267089250664,
+        "p50_ms": 6.481794000137597,
+        "p95_ms": 38.52873400319368
+      }
+    },
+    "no_force": {
+      "foreground_s": 1.5889257160015404,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.459,
+          "p95_ms": 0.583
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.5,
+          "p95_ms": 7.36
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 0.276,
+          "p95_ms": 0.328
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 0.661,
+          "p95_ms": 1.263
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 6.133,
+          "p95_ms": 21.613
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 2.948,
+          "p95_ms": 17.666
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 3.204,
+          "p95_ms": 3.778
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 10.454,
+          "p95_ms": 11.39
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 39.555,
+          "p95_ms": 54.37
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14716,
+        "read_bytes": 0,
+        "write_bytes": 4206592
+      },
+      "daemon_after": {
+        "cpu_s": 0.36,
+        "peak_rss_kib": 20220,
+        "read_bytes": 0,
+        "write_bytes": 67571712
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.1473290089998045,
+        "saves_s": 3475.215122099134,
+        "p50_ms": 0.19673999486258253,
+        "p95_ms": 22.033616005501244
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.23698470299859764,
+        "saves_s": 4050.8943735734742,
+        "p50_ms": 0.22979349887464195,
+        "p95_ms": 46.84298799838871
+      }
+    },
+    "no_record": {
+      "foreground_s": 1.3581652939974447,
+      "samples": {
+        "list_stat_tree": {
+          "n": 20,
+          "p50_ms": 0.458,
+          "p95_ms": 0.706
+        },
+        "read_tree": {
+          "n": 20,
+          "p50_ms": 5.394,
+          "p95_ms": 10.577
+        },
+        "fsync_replace_read": {
+          "n": 20,
+          "p50_ms": 0.259,
+          "p95_ms": 0.284
+        },
+        "swap_random_write_stat_unlink": {
+          "n": 20,
+          "p50_ms": 0.446,
+          "p95_ms": 0.807
+        },
+        "create_remove_32": {
+          "n": 20,
+          "p50_ms": 4.712,
+          "p95_ms": 5.1
+        },
+        "latex_inputs_and_artifacts": {
+          "n": 20,
+          "p50_ms": 2.669,
+          "p95_ms": 6.219
+        },
+        "vim_edit": {
+          "n": 20,
+          "p50_ms": 2.934,
+          "p95_ms": 3.578
+        },
+        "cpp_compile": {
+          "n": 20,
+          "p50_ms": 10.181,
+          "p95_ms": 10.792
+        },
+        "python_compile": {
+          "n": 20,
+          "p50_ms": 37.369,
+          "p95_ms": 39.345
+        },
+        "latex_compile": "skipped: pdflatex unavailable"
+      },
+      "daemon_before": {
+        "cpu_s": 0.0,
+        "peak_rss_kib": 14676,
+        "read_bytes": 0,
+        "write_bytes": 4198400
+      },
+      "daemon_after": {
+        "cpu_s": 0.26,
+        "peak_rss_kib": 19968,
+        "read_bytes": 0,
+        "write_bytes": 4227072
+      },
+      "parallel": {
+        "jobs": 16,
+        "saves": 512,
+        "wall_s": 0.06049138100206619,
+        "saves_s": 8464.01572452961,
+        "p50_ms": 0.2028660019277595,
+        "p95_ms": 7.0687639963580295
+      },
+      "parallel48": {
+        "jobs": 48,
+        "saves": 960,
+        "wall_s": 0.08704717799992068,
+        "saves_s": 11028.502268056005,
+        "p50_ms": 0.6318289997579996,
+        "p95_ms": 12.051266996422783
+      }
+    }
+  },
+  "before-cache": {
+    "normal": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 15.36248,
+        "p95_ms": 15.36248
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 2.1566729999999996,
+        "p95_ms": 3.081917
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 4.278168,
+        "p95_ms": 4.278168
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 4.473594,
+        "p95_ms": 5.057319
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 3.3700289999999997,
+        "p95_ms": 3.807379
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 18.911861000000002,
+        "p95_ms": 19.949447
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 21.221123,
+        "p95_ms": 21.221123
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 2.847084,
+        "p95_ms": 3.512376
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.069972,
+        "p95_ms": 0.077751
+      }
+    }
+  },
+  "buffered": {
+    "rounds": 20,
+    "files_per_language": 50,
+    "buffered": true,
+    "native_type": "ext4",
+    "native_cold_hint_4_parallel_reads_ms": 16.923792005400173,
+    "native_warm_4MiB_ms": 0.432,
+    "native": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.35,
+        "p95_ms": 0.392
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 0.565,
+        "p95_ms": 0.585
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 1.516,
+        "p95_ms": 1.677
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 1.528,
+        "p95_ms": 1.681
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 0.594,
+        "p95_ms": 0.67
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 0.74,
+        "p95_ms": 0.915
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 7.846,
+        "p95_ms": 8.39
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 8.268,
+        "p95_ms": 9.299
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 26.368,
+        "p95_ms": 26.748
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "cold_list_ms": 2.45,
+    "cold_4_parallel_reads_ms": 24.728653996135108,
+    "warm_4MiB_ms": 1.527,
+    "warm_list_ms": 0.079,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.401,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 10.69875700341072,
+    "10_atomic_saves_cloud_ms": 803.6442810043809,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "fs": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.448,
+        "p95_ms": 0.526
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 5.525,
+        "p95_ms": 7.4
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 1.363,
+        "p95_ms": 1.567
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 2.544,
+        "p95_ms": 3.203
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 5.515,
+        "p95_ms": 25.332
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 2.87,
+        "p95_ms": 14.294
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 7.646,
+        "p95_ms": 9.835
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 11.147,
+        "p95_ms": 15.829
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 54.036,
+        "p95_ms": 63.16
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "workload_foreground_s": 1.971475170001213,
+    "workload_cloud_s": 2.6740008400010993,
+    "workload_api": {
+      "GET": 631,
+      "commits": 160,
+      "upload_bytes": 31495,
+      "POST": 160
+    },
+    "daemon_before": {
+      "cpu_s": 0.0,
+      "peak_rss_kib": 19116,
+      "read_bytes": 0,
+      "write_bytes": 2240512
+    },
+    "daemon_after": {
+      "cpu_s": 0.63,
+      "peak_rss_kib": 21900,
+      "read_bytes": 0,
+      "write_bytes": 71249920
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 650,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 4,
+      "commits": 165,
+      "upload_bytes": 2128666,
+      "POST": 161,
+      "PUT": 1
+    },
+    "kills_during_wal_traffic": 3,
+    "children_maxrss_kib": 55904
+  },
+  "cache": {
+    "normal": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 14.860246,
+        "p95_ms": 14.860246
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.1330265,
+        "p95_ms": 0.141939
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 2.357404,
+        "p95_ms": 2.357404
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 2.126562,
+        "p95_ms": 2.180307
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 0.9507755,
+        "p95_ms": 1.140704
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 3.280434,
+        "p95_ms": 3.586311
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 4.464602,
+        "p95_ms": 4.464602
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.106074,
+        "p95_ms": 1.343978
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.061687,
+        "p95_ms": 0.075821
+      }
+    },
+    "local": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 15.210948,
+        "p95_ms": 15.210948
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.141798,
+        "p95_ms": 0.157258
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 2.620011,
+        "p95_ms": 2.620011
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 2.0257300000000003,
+        "p95_ms": 2.624675
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 0.9237329999999999,
+        "p95_ms": 1.137766
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 3.2844065000000002,
+        "p95_ms": 3.490672
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 4.587859,
+        "p95_ms": 4.587859
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.113521,
+        "p95_ms": 1.290377
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.060175,
+        "p95_ms": 0.069078
+      }
+    },
+    "no_dir_cache": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 14.286873,
+        "p95_ms": 14.286873
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 2.1328240000000003,
+        "p95_ms": 2.841384
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 4.054929,
+        "p95_ms": 4.054929
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 4.4036015,
+        "p95_ms": 5.006095
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 3.4775095,
+        "p95_ms": 3.993952
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 5.9424554999999994,
+        "p95_ms": 6.469962
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 7.330829,
+        "p95_ms": 7.330829
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.0981895,
+        "p95_ms": 1.352222
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.060729500000000006,
+        "p95_ms": 0.072908
+      }
+    },
+    "no_inline_fill": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 14.335945,
+        "p95_ms": 14.335945
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.13451,
+        "p95_ms": 0.143942
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 2.44812,
+        "p95_ms": 2.44812
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 1.9942875,
+        "p95_ms": 2.012233
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 0.9363440000000001,
+        "p95_ms": 1.13915
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 3.3291815,
+        "p95_ms": 4.012464
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 4.434499,
+        "p95_ms": 4.434499
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 2.7175395,
+        "p95_ms": 3.003279
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.0646825,
+        "p95_ms": 0.078377
+      }
+    },
+    "xattr_probes": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 14.427582,
+        "p95_ms": 14.427582
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.14017049999999998,
+        "p95_ms": 0.150479
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 2.654264,
+        "p95_ms": 2.654264
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 2.145137,
+        "p95_ms": 2.509443
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 0.9899695,
+        "p95_ms": 1.100459
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 16.793678999999997,
+        "p95_ms": 17.331358
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 17.694417,
+        "p95_ms": 17.694417
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.106086,
+        "p95_ms": 1.286427
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.06046,
+        "p95_ms": 0.073096
+      }
+    },
+    "short_attrs": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 14.88076,
+        "p95_ms": 14.88076
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.1413565,
+        "p95_ms": 0.157433
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 2.683648,
+        "p95_ms": 2.683648
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 2.0100415,
+        "p95_ms": 2.18565
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 0.9425525,
+        "p95_ms": 1.18672
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 3.3011135,
+        "p95_ms": 3.490726
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 20.655764,
+        "p95_ms": 20.655764
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.051153,
+        "p95_ms": 1.242554
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.0593795,
+        "p95_ms": 0.068105
+      }
+    }
+  },
+  "control-repeat": {
+    "rounds": 20,
+    "files_per_language": 50,
+    "buffered": false,
+    "native_type": "ext4",
+    "native_cold_hint_4_parallel_reads_ms": 17.24450300389435,
+    "native_warm_4MiB_ms": 0.376,
+    "native": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.345,
+        "p95_ms": 0.374
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 0.561,
+        "p95_ms": 0.582
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 1.508,
+        "p95_ms": 1.886
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 1.512,
+        "p95_ms": 1.707
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 0.599,
+        "p95_ms": 0.697
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 0.508,
+        "p95_ms": 0.647
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 6.541,
+        "p95_ms": 7.611
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 8.403,
+        "p95_ms": 9.024
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 26.317,
+        "p95_ms": 26.674
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "cold_list_ms": 2.009,
+    "cold_4_parallel_reads_ms": 32.22360299696447,
+    "warm_4MiB_ms": 1.617,
+    "warm_list_ms": 0.125,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.277,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 19.35536600649357,
+    "10_atomic_saves_cloud_ms": 810.2870240036282,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "fs": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.916,
+        "p95_ms": 1.029
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 5.476,
+        "p95_ms": 7.744
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 3.049,
+        "p95_ms": 3.318
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 4.511,
+        "p95_ms": 5.034
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 115.98,
+        "p95_ms": 143.727
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 15.99,
+        "p95_ms": 17.288
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 17.474,
+        "p95_ms": 29.628
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 13.578,
+        "p95_ms": 14.489
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 177.46,
+        "p95_ms": 186.014
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "workload_foreground_s": 7.495460710000771,
+    "workload_cloud_s": 7.504476530004467,
+    "workload_api": {
+      "GET": 634,
+      "PATCH": 1,
+      "commits": 161,
+      "upload_bytes": 35591,
+      "POST": 160
+    },
+    "daemon_before": {
+      "cpu_s": 0.01,
+      "peak_rss_kib": 19132,
+      "read_bytes": 0,
+      "write_bytes": 2240512
+    },
+    "daemon_after": {
+      "cpu_s": 1.14,
+      "peak_rss_kib": 23908,
+      "read_bytes": 0,
+      "write_bytes": 71581696
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 653,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 5,
+      "commits": 166,
+      "upload_bytes": 2132762,
+      "POST": 161,
+      "PUT": 1
+    },
+    "children_maxrss_kib": 54968
+  },
+  "race-buffered": {
+    "rounds": 5,
+    "files_per_language": 16,
+    "buffered": true,
+    "cold_list_ms": 2.681,
+    "cold_4_parallel_reads_ms": 28.33442799601471,
+    "warm_4MiB_ms": 1.568,
+    "warm_list_ms": 0.137,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.03,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 15.403391000290867,
+    "10_atomic_saves_cloud_ms": 985.432943001797,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 19,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 4,
+      "commits": 5,
+      "upload_bytes": 2097171,
+      "POST": 1,
+      "PUT": 1
+    },
+    "kills_during_wal_traffic": 3,
+    "children_maxrss_kib": 68848
+  },
+  "race-cache": {
+    "normal": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 87.154898,
+        "p95_ms": 87.154898
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.159243,
+        "p95_ms": 0.277318
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 3.499702,
+        "p95_ms": 3.499702
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 2.2017480000000003,
+        "p95_ms": 2.276792
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 1.0213835,
+        "p95_ms": 1.350924
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 3.4696735,
+        "p95_ms": 3.573301
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 4.560283,
+        "p95_ms": 4.560283
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.4506085,
+        "p95_ms": 2.152705
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.119142,
+        "p95_ms": 0.386757
+      }
+    }
+  },
+  "race-strict": {
+    "rounds": 5,
+    "files_per_language": 16,
+    "buffered": false,
+    "cold_list_ms": 2.511,
+    "cold_4_parallel_reads_ms": 28.499159998318646,
+    "warm_4MiB_ms": 1.271,
+    "warm_list_ms": 0.135,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.588,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 25.102177998633124,
+    "10_atomic_saves_cloud_ms": 984.5213380031055,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 19,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 4,
+      "commits": 5,
+      "upload_bytes": 2097171,
+      "POST": 1,
+      "PUT": 1
+    },
+    "kills_during_wal_traffic": 3,
+    "children_maxrss_kib": 66080
+  },
+  "repeat-cache": {
+    "normal": {
+      "first_list": {
+        "n": 1,
+        "p50_ms": 15.147083,
+        "p95_ms": 15.147083
+      },
+      "list": {
+        "n": 100,
+        "p50_ms": 0.13267600000000002,
+        "p95_ms": 0.143345
+      },
+      "first_stat_tree": {
+        "n": 1,
+        "p50_ms": 2.424677,
+        "p95_ms": 2.424677
+      },
+      "stat_tree": {
+        "n": 20,
+        "p50_ms": 2.0696105,
+        "p95_ms": 2.188531
+      },
+      "ls": {
+        "n": 20,
+        "p50_ms": 0.924771,
+        "p95_ms": 1.187409
+      },
+      "ls_long": {
+        "n": 20,
+        "p50_ms": 3.272963,
+        "p95_ms": 3.414377
+      },
+      "ls_long_after_idle": {
+        "n": 1,
+        "p50_ms": 4.62153,
+        "p95_ms": 4.62153
+      },
+      "cold_open": {
+        "n": 64,
+        "p50_ms": 1.1215735,
+        "p95_ms": 1.332514
+      },
+      "warm_open": {
+        "n": 64,
+        "p50_ms": 0.0607065,
+        "p95_ms": 0.074729
+      }
+    }
+  },
+  "strict-repeat": {
+    "rounds": 20,
+    "files_per_language": 50,
+    "buffered": false,
+    "native_type": "ext4",
+    "native_cold_hint_4_parallel_reads_ms": 16.644554998492822,
+    "native_warm_4MiB_ms": 0.377,
+    "native": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.345,
+        "p95_ms": 0.377
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 0.563,
+        "p95_ms": 0.585
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 2.956,
+        "p95_ms": 3.11
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 3.115,
+        "p95_ms": 3.257
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 0.602,
+        "p95_ms": 0.646
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 0.923,
+        "p95_ms": 0.974
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 7.87,
+        "p95_ms": 8.343
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 8.201,
+        "p95_ms": 8.792
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 26.067,
+        "p95_ms": 26.466
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "cold_list_ms": 2.0,
+    "cold_4_parallel_reads_ms": 28.454626000893768,
+    "warm_4MiB_ms": 1.566,
+    "warm_list_ms": 0.081,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.711,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 30.016650001925882,
+    "10_atomic_saves_cloud_ms": 821.4272969999001,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "fs": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.466,
+        "p95_ms": 1.028
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 5.51,
+        "p95_ms": 7.574
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 3.123,
+        "p95_ms": 3.359
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 4.317,
+        "p95_ms": 4.645
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 96.05,
+        "p95_ms": 151.034
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 10.318,
+        "p95_ms": 19.488
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 10.669,
+        "p95_ms": 17.79
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 13.219,
+        "p95_ms": 13.551
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 178.128,
+        "p95_ms": 185.583
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "workload_foreground_s": 6.8923034249964985,
+    "workload_cloud_s": 6.901215444995614,
+    "workload_api": {
+      "GET": 634,
+      "PATCH": 1,
+      "commits": 161,
+      "upload_bytes": 35591,
+      "POST": 160
+    },
+    "daemon_before": {
+      "cpu_s": 0.02,
+      "peak_rss_kib": 21160,
+      "read_bytes": 0,
+      "write_bytes": 2240512
+    },
+    "daemon_after": {
+      "cpu_s": 1.05,
+      "peak_rss_kib": 23740,
+      "read_bytes": 0,
+      "write_bytes": 71434240
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 653,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 5,
+      "commits": 166,
+      "upload_bytes": 2132762,
+      "POST": 161,
+      "PUT": 1
+    },
+    "children_maxrss_kib": 55160
+  },
+  "strict": {
+    "rounds": 20,
+    "files_per_language": 50,
+    "buffered": false,
+    "native_type": "ext4",
+    "native_cold_hint_4_parallel_reads_ms": 16.872291002073325,
+    "native_warm_4MiB_ms": 0.447,
+    "native": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.351,
+        "p95_ms": 0.39
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 0.567,
+        "p95_ms": 0.591
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 1.558,
+        "p95_ms": 1.716
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 1.647,
+        "p95_ms": 1.761
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 0.613,
+        "p95_ms": 0.676
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 0.564,
+        "p95_ms": 0.744
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 4.923,
+        "p95_ms": 5.281
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 8.296,
+        "p95_ms": 8.925
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 26.394,
+        "p95_ms": 26.84
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "cold_list_ms": 1.88,
+    "cold_4_parallel_reads_ms": 27.2461429995019,
+    "warm_4MiB_ms": 1.294,
+    "warm_list_ms": 0.094,
+    "hot_api_delta": {},
+    "save_while_cloud_stalled_ms": 1.247,
+    "lost_ack_restart_extra_commits": 0,
+    "10_atomic_saves_foreground_ms": 17.849726005806588,
+    "10_atomic_saves_cloud_ms": 974.0865060011856,
+    "10_atomic_saves_api": {
+      "GET": 2,
+      "PATCH": 1,
+      "commits": 1,
+      "upload_bytes": 1
+    },
+    "fs": {
+      "list_stat_tree": {
+        "n": 20,
+        "p50_ms": 0.455,
+        "p95_ms": 0.771
+      },
+      "read_tree": {
+        "n": 20,
+        "p50_ms": 5.515,
+        "p95_ms": 7.508
+      },
+      "fsync_replace_read": {
+        "n": 20,
+        "p50_ms": 1.89,
+        "p95_ms": 2.256
+      },
+      "swap_random_write_stat_unlink": {
+        "n": 20,
+        "p50_ms": 2.548,
+        "p95_ms": 3.382
+      },
+      "create_remove_32": {
+        "n": 20,
+        "p50_ms": 116.292,
+        "p95_ms": 142.64
+      },
+      "latex_inputs_and_artifacts": {
+        "n": 20,
+        "p50_ms": 15.903,
+        "p95_ms": 19.825
+      },
+      "vim_edit": {
+        "n": 20,
+        "p50_ms": 17.282,
+        "p95_ms": 31.029
+      },
+      "cpp_compile": {
+        "n": 20,
+        "p50_ms": 13.596,
+        "p95_ms": 14.166
+      },
+      "python_compile": {
+        "n": 20,
+        "p50_ms": 176.013,
+        "p95_ms": 182.302
+      },
+      "latex_compile": "skipped: pdflatex unavailable"
+    },
+    "workload_foreground_s": 7.093522153998492,
+    "workload_cloud_s": 7.102420465998875,
+    "workload_api": {
+      "GET": 634,
+      "PATCH": 1,
+      "commits": 161,
+      "upload_bytes": 35591,
+      "POST": 160
+    },
+    "daemon_before": {
+      "cpu_s": 0.01,
+      "peak_rss_kib": 19024,
+      "read_bytes": 0,
+      "write_bytes": 2240512
+    },
+    "daemon_after": {
+      "cpu_s": 1.04,
+      "peak_rss_kib": 23800,
+      "read_bytes": 0,
+      "write_bytes": 71200768
+    },
+    "conflict_pending": 1,
+    "total_api": {
+      "GET": 653,
+      "media": 3,
+      "download_bytes": 4194317,
+      "PATCH": 5,
+      "commits": 166,
+      "upload_bytes": 2132762,
+      "POST": 161,
+      "PUT": 1
+    },
+    "kills_during_wal_traffic": 12,
+    "children_maxrss_kib": 55360
+  }
+}

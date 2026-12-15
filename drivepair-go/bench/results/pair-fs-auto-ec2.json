@@ -1,0 +1,1143 @@
+{
+  "date_utc": "2026-12-15",
+  "environment": {
+    "platform": "Linux 6.12.118+deb13-cloud-amd64 x86_64 GNU/Linux",
+    "cpu_count": 2,
+    "filesystem": "ext4",
+    "go": "go version go1.27.5 linux/amd64",
+    "python": "Python 3.13.5",
+    "fuse": "fusermount3 version: 3.17.2",
+    "drive": "Loopback HTTP simulation only. Real Linux kernel FUSE. No live Google account."
+  },
+  "assumptions": {
+    "workload": "Warm work directory, bash rm -- .test.md.sw* on 10 distinct pre-existing remote swap files. Count assumed, not observed.",
+    "variants": {
+      "legacy": "synchronous mount, 15 s TTL, 256 MiB staging, 512 MiB block cache",
+      "serial": "strict local journal, 60 s kernel TTL, 32 MiB clean cache, 2 s debounce, 1 trash chain",
+      "auto": "as serial but up to 4 independent file trash chains",
+      "tiny": "as auto, 0 MiB clean cache"
+    },
+    "units_of_time": "foreground_ms = command; total_ms = from start through observed completion, including local acknowledgement for write-back. Not additive. Verification quota cloud_ms also includes foreground.",
+    "profiles_s": {
+      "loopback": 0,
+      "regional": 0.1,
+      "reported": 0.5074295291967545
+    },
+    "calibration": "24 s between prompts as a scenario target, not observed Google API latency. Fit to loopback legacy call counts, adjust once with delayed pilot for TTL expiry. Deterministic per-request delay = profile * weights. No Internet jitter or throughput model.",
+    "quota": "Approximate single-user token bucket starting full; update counted once for resumable upload. Stress tests start with 5 units at 3000/min, return Retry-After: 3 on 429 or rate-limited 403. Not assigned account quotas.",
+    "quota_reference": "https://developers.google.com/workspace/drive/api/guides/quotas",
+    "sampling": "Single run per scenario, not percentiles. Repeat only reported delay, reversed order auto then legacy. Race build: verification only."
+  },
+  "source_sha256": {
+    "bench/fs.py": "e9e11473abb04dfb1244693e553b8d851cac137017f300055a603203249f2639",
+    "bench/fs_auto.py": "7523db3e0c3ca6a6744fb37afd999bcbec3af040e4fc42d73e5e004a2ee01629",
+    "cache.go": "8de4be2841f3c881b1965a56bc02884a1a39e3f1383affb411182aa7903b216e",
+    "changes_linux.go": "cda31173dedd4806f28458ed189c63be9668a4ca7a667befe2d9e7d0fa9a5a34",
+    "changes_linux_test.go": "36bfddd5377d3ce04986b0147cd59a3194fc61e8d3b5ee8f614b3a459ade10f0",
+    "client_linux_test.go": "6aa290b6a9fe4dc06bba1c8994cdb7da40b7aefe984e01db2e9ea1ce996480a5",
+    "desktop.go": "18e0df1f964264a7b2060221992f36a258ae0d0cc0f1b51c036837379878c26a",
+    "drive.go": "e4385c1ca461609261a374a96e80b34f101cd8af4683cda35d11d8008c5393a7",
+    "go.mod": "9ca056013f475a5f12f51213ee56add707712a60c8877466759dd392d8c7386e",
+    "go.sum": "645a1b7b1e1d9625e3d66dd24822054a7a45199859e893b824ebb03c1d3f293a",
+    "handle_linux.go": "c66f5983e9b4fdf92ad6a3055d27baf62fc37ef7c0ccd9a1563ecf8e2e7dd3fe",
+    "listing_linux.go": "786500ffdbc54a4cab788403532aed42b6087ad4250936d8fc1581dab82b5209",
+    "listing_linux_test.go": "360f2532e0a46005914d56e37e2bba3b8adc27246be1b33bb74b9b9ab1087709",
+    "main.go": "3a1bd5c43850906a3a23619a07d61cc82b0a2c1868e99b58528af93b068061f7",
+    "mount_linux.go": "1d88045b3edf9d169043a111ee6b115d59b158cb0986401b2d6906762e84f03a",
+    "mutation_linux.go": "2846be9cc35aba4e6d1468adf1d620239fbdc984a2d3e31f5965d9fcc9aa6faf",
+    "mutation_linux_test.go": "4ec5c630497963e9b14d28e0d5b627d9325e5ba0be2d2352b5375310cae86cb4",
+    "notify_linux.go": "0830251736e62c4906fd549d91847af256bb2e31cfb7841a41f8ef84c5dc4132",
+    "pair_linux.go": "4124a401488589efa9b1831f0db7121ae1db4e8f6d3ec105fc33228f8ab0b2a9",
+    "pair_linux_test.go": "4970fa6b46eea799bb03ead0b03c9ce56cc4fb006a991b9a1c58d5d6ddeec0eb",
+    "pairauto_linux_test.go": "87618866002c930aa4ec7e2f2e903059876999a1dd0843487659e85a2d67208b",
+    "pairchange_linux.go": "c36375c992fd8750074abc98c1540a060a44c5024e37e4b462113e0a7d70ae00",
+    "pairdata_linux.go": "ec236f15b80c33cf03dc0404ff7cca5ab7ad28b255ba333377c793f40718a424",
+    "pairfs_linux.go": "ea22760d493c424a4ae4924c33eb49050e3025314e56deac72c82173f6df8bc7",
+    "pairlog_linux.go": "5b67550ff990aff60529b8f02d06c0be9e2b0ed44eb5b01d3952c3ab1fd8b2a6",
+    "pairlog_linux_test.go": "9bf426f7c629443843b122461cfd52e729250c0e4bbb11b437eb95ac3108ef55",
+    "pairpin_linux.go": "4194f918e635c6243bd81b5ef54becb51af323bd08eced098fa94ae33f169a22",
+    "pairwrite_linux.go": "ca30e7767b5e281ea7e0dbf7305ef0a4c205ff47f8b75ff345eec6348d8eebd4",
+    "push_linux.go": "27b73ad631c2395101e987b4c8a3a7886bebf6d5ff98c2ea5465f89211bca94f",
+    "queue_linux.go": "3b621ff50b1303b015b60e79916674046928057f45f9dc88d42d045c85a6b75d",
+    "queue_linux_test.go": "1f224b91a9243bd8ccaa5f9184ef1c89c4d3364b550475e96c5c0828164ae4db",
+    "scan_linux_test.go": "31ca9a2ec8b31cedbe03ad6244e785612eec4dac013c2ba56422007747f227ff",
+    "trace_linux.go": "d3e7e2664c27c6ed381c3f1e1f1deb461efa51791eba8fa4cf0a5131e79cda5c",
+    "v4_linux.go": "ceb1abe0e2dcb1b20ed732755532f0d369402098fa8c30d63e78739c69c40fed",
+    "v4_linux_test.go": "9654ccae8f96aac5cb06faae6fe6bccf3768486edbd24645c4b896ee54b21de7",
+    "workspace_linux.go": "64c48b732b7720d52689066509129a31b5c63c8a3fc74081c39bc80d4bb87c66",
+    "workspace_linux_test.go": "aa11edd290e0e39cb3d1a078496eda806da7954e33c6e51d86c2935e26ea842f"
+  },
+  "auto": {
+    "files": 10,
+    "target_s": 24,
+    "calibrated_scale_s": 0.5994917595249717,
+    "calibration_calls": {
+      "get": 20,
+      "list": 10,
+      "update": 10
+    },
+    "weights": {
+      "get": 0.75,
+      "list": 1.2,
+      "media": 1,
+      "update": 1.3,
+      "create": 1.3,
+      "put": 1
+    },
+    "quota_units": {
+      "get": 5,
+      "list": 100,
+      "media": 200,
+      "update": 50,
+      "create": 50,
+      "put": 0
+    },
+    "user_units_per_min": 325000,
+    "loopback": {
+      "legacy": {
+        "first_list": {
+          "foreground_ms": 2.014693003729917,
+          "total_ms": 2.0302439952502027,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.1608440070413053,
+          "total_ms": 0.16506500833202153,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 1.202469997224398,
+          "total_ms": 1.2133749987697229,
+          "started_by_return": {
+            "get": 1,
+            "media": 1
+          },
+          "calls": {
+            "get": 1,
+            "media": 1
+          },
+          "units": 205
+        },
+        "warm_read": {
+          "foreground_ms": 0.18040199938695878,
+          "total_ms": 0.18434200319461524,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 20.329619001131505,
+          "total_ms": 20.341921001090668,
+          "started_by_return": {
+            "get": 20,
+            "list": 10,
+            "update": 10
+          },
+          "calls": {
+            "get": 20,
+            "list": 10,
+            "update": 10
+          },
+          "units": 1600
+        },
+        "rename": {
+          "foreground_ms": 2.7341189997969195,
+          "total_ms": 2.744190991506912,
+          "started_by_return": {
+            "get": 3,
+            "list": 2,
+            "update": 1
+          },
+          "calls": {
+            "get": 3,
+            "list": 2,
+            "update": 1
+          },
+          "units": 265
+        },
+        "save": {
+          "foreground_ms": 7.997565000550821,
+          "total_ms": 8.008816002984531,
+          "started_by_return": {
+            "get": 1,
+            "update": 1,
+            "put": 1
+          },
+          "calls": {
+            "get": 1,
+            "update": 1,
+            "put": 1
+          },
+          "units": 55
+        }
+      },
+      "serial": {
+        "first_list": {
+          "foreground_ms": 3.3277629991061985,
+          "total_ms": 3.345847988384776,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.0506650103488937,
+          "total_ms": 0.05401700036600232,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 1.349450001725927,
+          "total_ms": 1.36132599436678,
+          "started_by_return": {
+            "media": 1
+          },
+          "calls": {
+            "media": 1
+          },
+          "units": 200
+        },
+        "warm_read": {
+          "foreground_ms": 0.10637599916663021,
+          "total_ms": 0.11008100409526378,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 8.367251008166932,
+          "total_ms": 214.1853390057804,
+          "started_by_return": {},
+          "calls": {
+            "get": 10,
+            "update": 10
+          },
+          "units": 550
+        },
+        "rename": {
+          "foreground_ms": 0.9322659898316488,
+          "total_ms": 207.0464720018208,
+          "started_by_return": {},
+          "calls": {
+            "get": 1,
+            "list": 1,
+            "update": 1
+          },
+          "units": 155
+        },
+        "save": {
+          "foreground_ms": 1.215197000419721,
+          "total_ms": 2161.1849649925716,
+          "started_by_return": {},
+          "calls": {
+            "get": 2,
+            "list": 1,
+            "update": 1
+          },
+          "units": 160
+        }
+      },
+      "auto": {
+        "first_list": {
+          "foreground_ms": 2.95893001020886,
+          "total_ms": 2.9723140032729134,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.05897099617868662,
+          "total_ms": 0.06492799730040133,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 1.300245989114046,
+          "total_ms": 1.3110449945088476,
+          "started_by_return": {
+            "media": 1
+          },
+          "calls": {
+            "media": 1
+          },
+          "units": 200
+        },
+        "warm_read": {
+          "foreground_ms": 0.10248499165754765,
+          "total_ms": 0.10632599878590554,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 6.479902993305586,
+          "total_ms": 212.34152698889375,
+          "started_by_return": {},
+          "calls": {
+            "get": 10,
+            "update": 10
+          },
+          "units": 550
+        },
+        "rename": {
+          "foreground_ms": 0.8089530019788072,
+          "total_ms": 206.65227799327113,
+          "started_by_return": {},
+          "calls": {
+            "get": 1,
+            "list": 1,
+            "update": 1
+          },
+          "units": 155
+        },
+        "save": {
+          "foreground_ms": 1.0620289976941422,
+          "total_ms": 2161.686371997348,
+          "started_by_return": {},
+          "calls": {
+            "get": 2,
+            "list": 1,
+            "update": 1
+          },
+          "units": 160
+        },
+        "pin": {
+          "foreground_ms": 22.42294600000605,
+          "total_ms": 22.43759299744852,
+          "started_by_return": {
+            "list": 1,
+            "media": 1
+          },
+          "calls": {
+            "list": 1,
+            "media": 1
+          },
+          "units": 300
+        },
+        "pinned_read_4MiB": {
+          "foreground_ms": 3.291636996436864,
+          "total_ms": 3.305336009361781,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        }
+      }
+    },
+    "regional": {
+      "legacy": {
+        "first_list": {
+          "foreground_ms": 243.06130599870812,
+          "total_ms": 243.08341500000097,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.16911799320951104,
+          "total_ms": 0.17320900224149227,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 177.5900499924319,
+          "total_ms": 177.61393400724046,
+          "started_by_return": {
+            "get": 1,
+            "media": 1
+          },
+          "calls": {
+            "get": 1,
+            "media": 1
+          },
+          "units": 205
+        },
+        "warm_read": {
+          "foreground_ms": 0.23413800226990134,
+          "total_ms": 0.2406490093562752,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 4049.323782004649,
+          "total_ms": 4049.347451000358,
+          "started_by_return": {
+            "get": 20,
+            "list": 10,
+            "update": 10
+          },
+          "calls": {
+            "get": 20,
+            "list": 10,
+            "update": 10
+          },
+          "units": 1600
+        },
+        "rename": {
+          "foreground_ms": 601.9655990094179,
+          "total_ms": 601.987072994234,
+          "started_by_return": {
+            "get": 3,
+            "list": 2,
+            "update": 1
+          },
+          "calls": {
+            "get": 3,
+            "list": 2,
+            "update": 1
+          },
+          "units": 265
+        },
+        "save": {
+          "foreground_ms": 310.6091720110271,
+          "total_ms": 310.63225799880456,
+          "started_by_return": {
+            "get": 1,
+            "update": 1,
+            "put": 1
+          },
+          "calls": {
+            "get": 1,
+            "update": 1,
+            "put": 1
+          },
+          "units": 55
+        }
+      },
+      "serial": {
+        "first_list": {
+          "foreground_ms": 244.60388100123964,
+          "total_ms": 244.62564899295103,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.07720600115135312,
+          "total_ms": 0.08082699787337333,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 102.14909000205807,
+          "total_ms": 102.17299600481056,
+          "started_by_return": {
+            "media": 1
+          },
+          "calls": {
+            "media": 1
+          },
+          "units": 200
+        },
+        "warm_read": {
+          "foreground_ms": 0.12329999299254268,
+          "total_ms": 0.12740198872052133,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 7.100600996636786,
+          "total_ms": 2167.392294999445,
+          "started_by_return": {},
+          "calls": {
+            "get": 10,
+            "update": 10
+          },
+          "units": 550
+        },
+        "rename": {
+          "foreground_ms": 0.9765509894350544,
+          "total_ms": 457.89463199616875,
+          "started_by_return": {},
+          "calls": {
+            "get": 1,
+            "list": 1,
+            "update": 1
+          },
+          "units": 155
+        },
+        "save": {
+          "foreground_ms": 1.170907009509392,
+          "total_ms": 2462.8533189970767,
+          "started_by_return": {},
+          "calls": {
+            "get": 2,
+            "list": 1,
+            "update": 1
+          },
+          "units": 160
+        }
+      },
+      "auto": {
+        "first_list": {
+          "foreground_ms": 258.93321199691854,
+          "total_ms": 258.9618829952087,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.07601399556733668,
+          "total_ms": 0.07913200533948839,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 102.28370699041989,
+          "total_ms": 102.30608000711072,
+          "started_by_return": {
+            "media": 1
+          },
+          "calls": {
+            "media": 1
+          },
+          "units": 200
+        },
+        "warm_read": {
+          "foreground_ms": 0.1434419973520562,
+          "total_ms": 0.1475389872211963,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 9.858290999545716,
+          "total_ms": 717.2240100044291,
+          "started_by_return": {},
+          "calls": {
+            "get": 10,
+            "update": 10
+          },
+          "units": 550
+        },
+        "rename": {
+          "foreground_ms": 1.0520499927224591,
+          "total_ms": 457.62098699924536,
+          "started_by_return": {},
+          "calls": {
+            "get": 1,
+            "list": 1,
+            "update": 1
+          },
+          "units": 155
+        },
+        "save": {
+          "foreground_ms": 1.2669799907598644,
+          "total_ms": 2513.2120449998183,
+          "started_by_return": {},
+          "calls": {
+            "get": 2,
+            "list": 1,
+            "update": 1
+          },
+          "units": 160
+        },
+        "pin": {
+          "foreground_ms": 245.29707100009546,
+          "total_ms": 245.31665600079577,
+          "started_by_return": {
+            "list": 1,
+            "media": 1
+          },
+          "calls": {
+            "list": 1,
+            "media": 1
+          },
+          "units": 300
+        },
+        "pinned_read_4MiB": {
+          "foreground_ms": 10.455577008542605,
+          "total_ms": 10.480219003511593,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        }
+      }
+    },
+    "pilot": {
+      "first_list": {
+        "foreground_ms": 1441.779820001102,
+        "total_ms": 1441.8015720002586,
+        "started_by_return": {
+          "list": 2
+        },
+        "calls": {
+          "list": 2
+        },
+        "units": 200
+      },
+      "warm_list": {
+        "foreground_ms": 0.17598399426788092,
+        "total_ms": 0.1803110062610358,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      },
+      "cold_read": {
+        "foreground_ms": 1051.6864600067493,
+        "total_ms": 1051.7169490049127,
+        "started_by_return": {
+          "get": 1,
+          "media": 1
+        },
+        "calls": {
+          "get": 1,
+          "media": 1
+        },
+        "units": 205
+      },
+      "warm_read": {
+        "foreground_ms": 0.23396000324282795,
+        "total_ms": 0.23884500842541456,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      },
+      "rm": {
+        "foreground_ms": 28354.286458998104,
+        "total_ms": 28354.307799003436,
+        "started_by_return": {
+          "get": 20,
+          "list": 16,
+          "update": 10
+        },
+        "calls": {
+          "get": 20,
+          "list": 16,
+          "update": 10
+        },
+        "units": 2200
+      },
+      "rename": {
+        "foreground_ms": 3574.312793003628,
+        "total_ms": 3574.3339440086856,
+        "started_by_return": {
+          "get": 3,
+          "list": 2,
+          "update": 1
+        },
+        "calls": {
+          "get": 3,
+          "list": 2,
+          "update": 1
+        },
+        "units": 265
+      },
+      "save": {
+        "foreground_ms": 1835.2666829887312,
+        "total_ms": 1835.2893059927737,
+        "started_by_return": {
+          "get": 1,
+          "update": 1,
+          "put": 1
+        },
+        "calls": {
+          "get": 1,
+          "update": 1,
+          "put": 1
+        },
+        "units": 55
+      }
+    },
+    "reported_scale_s": 0.5074295291967545,
+    "reported": {
+      "legacy": {
+        "first_list": {
+          "foreground_ms": 1220.8816460042726,
+          "total_ms": 1220.9033069957513,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.16659600078128278,
+          "total_ms": 0.1722229935694486,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 890.639867997379,
+          "total_ms": 890.6572769919876,
+          "started_by_return": {
+            "get": 1,
+            "media": 1
+          },
+          "calls": {
+            "get": 1,
+            "media": 1
+          },
+          "units": 205
+        },
+        "warm_read": {
+          "foreground_ms": 0.2316390018677339,
+          "total_ms": 0.23872499878052622,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 22788.071707007475,
+          "total_ms": 22788.091882001027,
+          "started_by_return": {
+            "get": 20,
+            "list": 14,
+            "update": 10
+          },
+          "calls": {
+            "get": 20,
+            "list": 14,
+            "update": 10
+          },
+          "units": 2000
+        },
+        "rename": {
+          "foreground_ms": 3026.33272499952,
+          "total_ms": 3026.353203007602,
+          "started_by_return": {
+            "get": 3,
+            "list": 2,
+            "update": 1
+          },
+          "calls": {
+            "get": 3,
+            "list": 2,
+            "update": 1
+          },
+          "units": 265
+        },
+        "save": {
+          "foreground_ms": 1554.6127829875331,
+          "total_ms": 1554.6381610038225,
+          "started_by_return": {
+            "get": 1,
+            "update": 1,
+            "put": 1
+          },
+          "calls": {
+            "get": 1,
+            "update": 1,
+            "put": 1
+          },
+          "units": 55
+        }
+      },
+      "serial": {
+        "first_list": {
+          "foreground_ms": 1222.8123350068927,
+          "total_ms": 1222.8338629938662,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.08487200830131769,
+          "total_ms": 0.08836601045913994,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 509.74287500139326,
+          "total_ms": 509.773251003935,
+          "started_by_return": {
+            "media": 1
+          },
+          "calls": {
+            "media": 1
+          },
+          "units": 200
+        },
+        "warm_read": {
+          "foreground_ms": 0.15892001101747155,
+          "total_ms": 0.16312400111928582,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 10.197942989179865,
+          "total_ms": 10489.5672690036,
+          "started_by_return": {},
+          "calls": {
+            "get": 10,
+            "update": 10
+          },
+          "units": 550
+        },
+        "rename": {
+          "foreground_ms": 1.0470099950907752,
+          "total_ms": 1810.428321987274,
+          "started_by_return": {},
+          "calls": {
+            "get": 1,
+            "list": 1,
+            "update": 1
+          },
+          "units": 155
+        },
+        "save": {
+          "foreground_ms": 1.2819090043194592,
+          "total_ms": 4165.940760998637,
+          "started_by_return": {},
+          "calls": {
+            "get": 2,
+            "list": 1,
+            "update": 1
+          },
+          "units": 160
+        }
+      },
+      "auto": {
+        "first_list": {
+          "foreground_ms": 1222.7716100023827,
+          "total_ms": 1222.7984109922545,
+          "started_by_return": {
+            "list": 2
+          },
+          "calls": {
+            "list": 2
+          },
+          "units": 200
+        },
+        "warm_list": {
+          "foreground_ms": 0.07682399882469326,
+          "total_ms": 0.0800929992692545,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "cold_read": {
+          "foreground_ms": 509.8348010069458,
+          "total_ms": 509.8571370035643,
+          "started_by_return": {
+            "media": 1
+          },
+          "calls": {
+            "media": 1
+          },
+          "units": 200
+        },
+        "warm_read": {
+          "foreground_ms": 0.16975899052340537,
+          "total_ms": 0.17440199735574424,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        },
+        "rm": {
+          "foreground_ms": 10.408543996163644,
+          "total_ms": 3173.199830998783,
+          "started_by_return": {},
+          "calls": {
+            "get": 10,
+            "update": 10
+          },
+          "units": 550
+        },
+        "rename": {
+          "foreground_ms": 1.0567569988779724,
+          "total_ms": 1711.175603006268,
+          "started_by_return": {},
+          "calls": {
+            "get": 1,
+            "list": 1,
+            "update": 1
+          },
+          "units": 155
+        },
+        "save": {
+          "foreground_ms": 1.2389179901219904,
+          "total_ms": 4216.470401996048,
+          "started_by_return": {},
+          "calls": {
+            "get": 2,
+            "list": 1,
+            "update": 1
+          },
+          "units": 160
+        },
+        "pin": {
+          "foreground_ms": 1140.1305129984394,
+          "total_ms": 1140.1487259863643,
+          "started_by_return": {
+            "list": 1,
+            "media": 1
+          },
+          "calls": {
+            "list": 1,
+            "media": 1
+          },
+          "units": 300
+        },
+        "pinned_read_4MiB": {
+          "foreground_ms": 2.294403995620087,
+          "total_ms": 2.311805001227185,
+          "started_by_return": {},
+          "calls": {},
+          "units": 0
+        }
+      }
+    },
+    "verification": {
+      "pin": "offline restart with zero cache budget, idempotent repin, unpin eviction",
+      "offline": "six ordered metadata actions + mkdir + replacement + private swap across SIGKILL",
+      "lost_ack_duplicate_commits": 0,
+      "conflict_pending": true,
+      "quota_429": {
+        "limit": 3000,
+        "initial_units": 5,
+        "rate_limits": 1,
+        "foreground_ms": 0.756538996938616,
+        "cloud_ms": 4220.127332999255
+      },
+      "quota_403": {
+        "limit": 3000,
+        "initial_units": 5,
+        "rate_limits": 1,
+        "foreground_ms": 0.6177100003696978,
+        "cloud_ms": 3621.626567997737
+      }
+    }
+  },
+  "repeat": {
+    "auto": {
+      "first_list": {
+        "foreground_ms": 1223.1198039953597,
+        "total_ms": 1223.1516489991918,
+        "started_by_return": {
+          "list": 2
+        },
+        "calls": {
+          "list": 2
+        },
+        "units": 200
+      },
+      "warm_list": {
+        "foreground_ms": 0.08172300294972956,
+        "total_ms": 0.08822300878819078,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      },
+      "cold_read": {
+        "foreground_ms": 509.6678370027803,
+        "total_ms": 509.69168200390413,
+        "started_by_return": {
+          "media": 1
+        },
+        "calls": {
+          "media": 1
+        },
+        "units": 200
+      },
+      "warm_read": {
+        "foreground_ms": 0.13487000251188874,
+        "total_ms": 0.13901799684390426,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      },
+      "rm": {
+        "foreground_ms": 6.64272099675145,
+        "total_ms": 3170.156912994571,
+        "started_by_return": {},
+        "calls": {
+          "get": 10,
+          "update": 10
+        },
+        "units": 550
+      },
+      "rename": {
+        "foreground_ms": 0.7154289924073964,
+        "total_ms": 1710.6732639949769,
+        "started_by_return": {},
+        "calls": {
+          "get": 1,
+          "list": 1,
+          "update": 1
+        },
+        "units": 155
+      },
+      "save": {
+        "foreground_ms": 0.85319799836725,
+        "total_ms": 4216.358671998023,
+        "started_by_return": {},
+        "calls": {
+          "get": 2,
+          "list": 1,
+          "update": 1
+        },
+        "units": 160
+      },
+      "pin": {
+        "foreground_ms": 1138.620584999444,
+        "total_ms": 1138.6393669963581,
+        "started_by_return": {
+          "list": 1,
+          "media": 1
+        },
+        "calls": {
+          "list": 1,
+          "media": 1
+        },
+        "units": 300
+      },
+      "pinned_read_4MiB": {
+        "foreground_ms": 6.391821007127874,
+        "total_ms": 6.412240007193759,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      }
+    },
+    "legacy": {
+      "first_list": {
+        "foreground_ms": 1220.9078789892374,
+        "total_ms": 1220.9287929872517,
+        "started_by_return": {
+          "list": 2
+        },
+        "calls": {
+          "list": 2
+        },
+        "units": 200
+      },
+      "warm_list": {
+        "foreground_ms": 0.17913299961946905,
+        "total_ms": 0.18535899289418012,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      },
+      "cold_read": {
+        "foreground_ms": 890.80303600349,
+        "total_ms": 890.8247649960686,
+        "started_by_return": {
+          "get": 1,
+          "media": 1
+        },
+        "calls": {
+          "get": 1,
+          "media": 1
+        },
+        "units": 205
+      },
+      "warm_read": {
+        "foreground_ms": 0.23069599410519004,
+        "total_ms": 0.2373809984419495,
+        "started_by_return": {},
+        "calls": {},
+        "units": 0
+      },
+      "rm": {
+        "foreground_ms": 22787.9290139972,
+        "total_ms": 22787.949994992232,
+        "started_by_return": {
+          "get": 20,
+          "list": 14,
+          "update": 10
+        },
+        "calls": {
+          "get": 20,
+          "list": 14,
+          "update": 10
+        },
+        "units": 2000
+      },
+      "rename": {
+        "foreground_ms": 3026.133462000871,
+        "total_ms": 3026.1516099999426,
+        "started_by_return": {
+          "get": 3,
+          "list": 2,
+          "update": 1
+        },
+        "calls": {
+          "get": 3,
+          "list": 2,
+          "update": 1
+        },
+        "units": 265
+      },
+      "save": {
+        "foreground_ms": 1554.714308003895,
+        "total_ms": 1554.7459819936194,
+        "started_by_return": {
+          "get": 1,
+          "update": 1,
+          "put": 1
+        },
+        "calls": {
+          "get": 1,
+          "update": 1,
+          "put": 1
+        },
+        "units": 55
+      }
+    }
+  },
+  "race_auto": {
+    "verification": {
+      "pin": "offline restart with zero cache budget, idempotent repin, unpin eviction",
+      "offline": "six ordered metadata actions + mkdir + replacement + private swap across SIGKILL",
+      "lost_ack_duplicate_commits": 0,
+      "conflict_pending": true,
+      "quota_429": {
+        "limit": 3000,
+        "initial_units": 5,
+        "rate_limits": 1,
+        "foreground_ms": 1.0430530091980472,
+        "cloud_ms": 4030.681012009154
+      },
+      "quota_403": {
+        "limit": 3000,
+        "initial_units": 5,
+        "rate_limits": 1,
+        "foreground_ms": 0.8438369986834005,
+        "cloud_ms": 4188.806637001107
+      }
+    }
+  }
+}

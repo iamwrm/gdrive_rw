@@ -1,0 +1,13 @@
+[Unit]
+Description=DrivePair read-only on-demand mount
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.drivepair/drivepair mount --cache-mib 512 %h/Drive
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,48 @@
+{
+  "list_stat_tree": {
+    "n": 20,
+    "p50_ms": 0.33,
+    "p95_ms": 0.387
+  },
+  "read_tree": {
+    "n": 20,
+    "p50_ms": 0.528,
+    "p95_ms": 0.611
+  },
+  "fsync_replace_read": {
+    "n": 20,
+    "p50_ms": 1.398,
+    "p95_ms": 1.568
+  },
+  "swap_random_write_stat_unlink": {
+    "n": 20,
+    "p50_ms": 1.507,
+    "p95_ms": 1.714
+  },
+  "create_remove_32": {
+    "n": 20,
+    "p50_ms": 0.586,
+    "p95_ms": 0.684
+  },
+  "latex_inputs_and_artifacts": {
+    "n": 20,
+    "p50_ms": 0.485,
+    "p95_ms": 0.708
+  },
+  "vim_edit": {
+    "n": 20,
+    "p50_ms": 4.606,
+    "p95_ms": 5.072
+  },
+  "cpp_compile": {
+    "n": 20,
+    "p50_ms": 8.505,
+    "p95_ms": 9.514
+  },
+  "python_compile": {
+    "n": 20,
+    "p50_ms": 26.483,
+    "p95_ms": 26.918
+  },
+  "latex_compile": "skipped: pdflatex unavailable"
+}

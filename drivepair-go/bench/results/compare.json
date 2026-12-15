@@ -1,0 +1,321 @@
+{
+  "seed": {
+    "calls": {
+      "token": 2,
+      "meta": 1,
+      "list": 13,
+      "session": 12,
+      "upload": 12
+    },
+    "non_2xx": 0,
+    "tx_body": 50576,
+    "rx_body": 5460,
+    "api_ms": {
+      "token": {
+        "n": 2,
+        "median_ms": 80.599,
+        "p95_ms": 86.153
+      },
+      "meta": {
+        "n": 1,
+        "median_ms": 219.129,
+        "p95_ms": 219.129
+      },
+      "list": {
+        "n": 13,
+        "median_ms": 250.938,
+        "p95_ms": 278.173
+      },
+      "session": {
+        "n": 12,
+        "median_ms": 684.459,
+        "p95_ms": 754.655
+      },
+      "upload": {
+        "n": 12,
+        "median_ms": 1326.874,
+        "p95_ms": 1486.47
+      }
+    }
+  },
+  "mount_setup": {
+    "calls": {
+      "token": 1,
+      "meta": 1,
+      "list": 1
+    },
+    "non_2xx": 0,
+    "tx_body": 304,
+    "rx_body": 5157,
+    "api_ms": {
+      "token": {
+        "n": 1,
+        "median_ms": 125.105,
+        "p95_ms": 125.105
+      },
+      "meta": {
+        "n": 1,
+        "median_ms": 234.092,
+        "p95_ms": 234.092
+      },
+      "list": {
+        "n": 1,
+        "median_ms": 394.143,
+        "p95_ms": 394.143
+      }
+    },
+    "proc": {
+      "cpu_ms": 20.0,
+      "rss_kib": 16816,
+      "peak_kib": 17488,
+      "write_bytes": 0,
+      "read_bytes": 0
+    }
+  },
+  "fuse_cold_tree": {
+    "n": 1,
+    "median_ms": 15887.53,
+    "p95_ms": 15887.53,
+    "calls": {
+      "media": 12,
+      "meta": 12
+    },
+    "non_2xx": 0,
+    "tx_body": 0,
+    "rx_body": 52956,
+    "api_ms": {
+      "media": {
+        "n": 12,
+        "median_ms": 971.857,
+        "p95_ms": 1581.887
+      },
+      "meta": {
+        "n": 12,
+        "median_ms": 249.466,
+        "p95_ms": 463.255
+      }
+    },
+    "proc": {
+      "cpu_ms": 10.0,
+      "rss_kib": 16880,
+      "peak_kib": 17488,
+      "write_bytes": 57344,
+      "read_bytes": 0
+    }
+  },
+  "fuse_warm_tree": {
+    "n": 20,
+    "median_ms": 1.333,
+    "p95_ms": 1.632,
+    "calls": {},
+    "non_2xx": 0,
+    "tx_body": 0,
+    "rx_body": 0,
+    "api_ms": {},
+    "proc": {
+      "cpu_ms": 10.0,
+      "rss_kib": 17344,
+      "peak_kib": 17488,
+      "write_bytes": 0,
+      "read_bytes": 0
+    }
+  },
+  "fuse_10_saves": {
+    "n": 10,
+    "median_ms": 2601.066,
+    "p95_ms": 3414.361,
+    "foreground_s": 27.2962,
+    "calls": {
+      "meta": 10,
+      "session": 10,
+      "upload": 10
+    },
+    "non_2xx": 0,
+    "tx_body": 40980,
+    "rx_body": 6351,
+    "api_ms": {
+      "meta": {
+        "n": 10,
+        "median_ms": 262.221,
+        "p95_ms": 540.783
+      },
+      "session": {
+        "n": 10,
+        "median_ms": 760.966,
+        "p95_ms": 1200.016
+      },
+      "upload": {
+        "n": 10,
+        "median_ms": 1447.642,
+        "p95_ms": 2299.753
+      }
+    },
+    "proc": {
+      "cpu_ms": 10.0,
+      "rss_kib": 17996,
+      "peak_kib": 17996,
+      "write_bytes": 65536,
+      "read_bytes": 0
+    }
+  },
+  "checkout": {
+    "elapsed_s": 7.483,
+    "calls": {
+      "token": 1,
+      "meta": 1,
+      "list": 1,
+      "media": 12
+    },
+    "non_2xx": 0,
+    "tx_body": 304,
+    "rx_body": 54310,
+    "api_ms": {
+      "token": {
+        "n": 1,
+        "median_ms": 83.727,
+        "p95_ms": 83.727
+      },
+      "meta": {
+        "n": 1,
+        "median_ms": 228.453,
+        "p95_ms": 228.453
+      },
+      "list": {
+        "n": 1,
+        "median_ms": 362.971,
+        "p95_ms": 362.971
+      },
+      "media": {
+        "n": 12,
+        "median_ms": 560.877,
+        "p95_ms": 648.382
+      }
+    }
+  },
+  "worker_setup": {
+    "calls": {},
+    "non_2xx": 0,
+    "tx_body": 0,
+    "rx_body": 0,
+    "api_ms": {},
+    "proc": {
+      "cpu_ms": 0.0,
+      "rss_kib": 12368,
+      "peak_kib": 12368,
+      "write_bytes": 0,
+      "read_bytes": 0
+    }
+  },
+  "local_tree": {
+    "n": 20,
+    "median_ms": 0.092,
+    "p95_ms": 0.098,
+    "calls": {},
+    "non_2xx": 0,
+    "tx_body": 0,
+    "rx_body": 0,
+    "api_ms": {},
+    "proc": {
+      "cpu_ms": 0.0,
+      "rss_kib": 12368,
+      "peak_kib": 12368,
+      "write_bytes": 0,
+      "read_bytes": 0
+    }
+  },
+  "local_10_saves": {
+    "n": 10,
+    "median_ms": 1.523,
+    "p95_ms": 2.702,
+    "foreground_s": 0.0172,
+    "cloud_s": 5.983,
+    "calls": {
+      "token": 1,
+      "meta": 1,
+      "session": 1,
+      "upload": 1
+    },
+    "non_2xx": 0,
+    "tx_body": 4402,
+    "rx_body": 1013,
+    "api_ms": {
+      "token": {
+        "n": 1,
+        "median_ms": 112.479,
+        "p95_ms": 112.479
+      },
+      "meta": {
+        "n": 1,
+        "median_ms": 305.792,
+        "p95_ms": 305.792
+      },
+      "session": {
+        "n": 1,
+        "median_ms": 614.316,
+        "p95_ms": 614.316
+      },
+      "upload": {
+        "n": 1,
+        "median_ms": 1183.276,
+        "p95_ms": 1183.276
+      }
+    },
+    "proc": {
+      "cpu_ms": 10.0,
+      "rss_kib": 19428,
+      "peak_kib": 19428,
+      "write_bytes": 16384,
+      "read_bytes": 0
+    }
+  },
+  "local_64MiB": {
+    "foreground_s": 0.0769,
+    "cloud_s": 8.142,
+    "calls": {
+      "list": 1,
+      "session": 1,
+      "upload": 1
+    },
+    "non_2xx": 0,
+    "tx_body": 67108932,
+    "rx_body": 379,
+    "api_ms": {
+      "list": {
+        "n": 1,
+        "median_ms": 247.588,
+        "p95_ms": 247.588
+      },
+      "session": {
+        "n": 1,
+        "median_ms": 799.112,
+        "p95_ms": 799.112
+      },
+      "upload": {
+        "n": 1,
+        "median_ms": 2971.264,
+        "p95_ms": 2971.264
+      }
+    },
+    "proc": {
+      "cpu_ms": 290.0,
+      "rss_kib": 19580,
+      "peak_kib": 19808,
+      "write_bytes": 67117056,
+      "read_bytes": 0
+    }
+  },
+  "idle_6s": {
+    "calls": {},
+    "non_2xx": 0,
+    "tx_body": 0,
+    "rx_body": 0,
+    "api_ms": {},
+    "proc": {
+      "cpu_ms": 0.0,
+      "rss_kib": 19588,
+      "peak_kib": 19808,
+      "write_bytes": 0,
+      "read_bytes": 0
+    }
+  }
+}

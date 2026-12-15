@@ -1,0 +1,190 @@
+{
+    "seed": {
+        "calls": {
+            "token": 2,
+            "meta": 1,
+            "list": 13,
+            "multipart": 12
+        },
+        "non_2xx": 0,
+        "tx_body": 54044,
+        "rx_body": 5460,
+        "api_ms": {
+            "token": {
+                "n": 2,
+                "median_ms": 92.553,
+                "p95_ms": 103.269
+            },
+            "meta": {
+                "n": 1,
+                "median_ms": 285.606,
+                "p95_ms": 285.606
+            },
+            "list": {
+                "n": 13,
+                "median_ms": 291.331,
+                "p95_ms": 309.97
+            },
+            "multipart": {
+                "n": 12,
+                "median_ms": 1709.676,
+                "p95_ms": 2043.391
+            }
+        }
+    },
+    "checkout": {
+        "elapsed_s": 7.033,
+        "calls": {
+            "token": 1,
+            "meta": 1,
+            "list": 1,
+            "media": 12
+        },
+        "non_2xx": 0,
+        "tx_body": 304,
+        "rx_body": 54309,
+        "api_ms": {
+            "token": {
+                "n": 1,
+                "median_ms": 104.313,
+                "p95_ms": 104.313
+            },
+            "meta": {
+                "n": 1,
+                "median_ms": 252.359,
+                "p95_ms": 252.359
+            },
+            "list": {
+                "n": 1,
+                "median_ms": 294.676,
+                "p95_ms": 294.676
+            },
+            "media": {
+                "n": 12,
+                "median_ms": 512.292,
+                "p95_ms": 656.467
+            }
+        }
+    },
+    "worker_setup": {
+        "calls": {},
+        "non_2xx": 0,
+        "tx_body": 0,
+        "rx_body": 0,
+        "api_ms": {},
+        "proc": {
+            "cpu_ms": 0.0,
+            "rss_kib": 12480,
+            "peak_kib": 12480,
+            "write_bytes": 0,
+            "read_bytes": 0
+        }
+    },
+    "local_tree": {
+        "n": 20,
+        "median_ms": 0.096,
+        "p95_ms": 0.116,
+        "calls": {},
+        "non_2xx": 0,
+        "tx_body": 0,
+        "rx_body": 0,
+        "api_ms": {},
+        "proc": {
+            "cpu_ms": 0.0,
+            "rss_kib": 12480,
+            "peak_kib": 12480,
+            "write_bytes": 0,
+            "read_bytes": 0
+        }
+    },
+    "local_10_saves": {
+        "n": 10,
+        "median_ms": 2.744,
+        "p95_ms": 2.93,
+        "foreground_s": 0.0204,
+        "cloud_s": 3.232,
+        "calls": {
+            "token": 1,
+            "meta": 1,
+            "multipart": 1
+        },
+        "non_2xx": 0,
+        "tx_body": 4691,
+        "rx_body": 1011,
+        "api_ms": {
+            "token": {
+                "n": 1,
+                "median_ms": 86.442,
+                "p95_ms": 86.442
+            },
+            "meta": {
+                "n": 1,
+                "median_ms": 341.972,
+                "p95_ms": 341.972
+            },
+            "multipart": {
+                "n": 1,
+                "median_ms": 1622.662,
+                "p95_ms": 1622.662
+            }
+        },
+        "proc": {
+            "cpu_ms": 20.0,
+            "rss_kib": 17372,
+            "peak_kib": 17372,
+            "write_bytes": 16384,
+            "read_bytes": 0
+        }
+    },
+    "local_64MiB": {
+        "foreground_s": 0.0894,
+        "cloud_s": 5.293,
+        "calls": {
+            "list": 1,
+            "session": 1,
+            "upload": 1
+        },
+        "non_2xx": 0,
+        "tx_body": 67108932,
+        "rx_body": 379,
+        "api_ms": {
+            "list": {
+                "n": 1,
+                "median_ms": 332.381,
+                "p95_ms": 332.381
+            },
+            "session": {
+                "n": 1,
+                "median_ms": 767.717,
+                "p95_ms": 767.717
+            },
+            "upload": {
+                "n": 1,
+                "median_ms": 2949.867,
+                "p95_ms": 2949.867
+            }
+        },
+        "proc": {
+            "cpu_ms": 200.0,
+            "rss_kib": 17892,
+            "peak_kib": 17892,
+            "write_bytes": 67125248,
+            "read_bytes": 0
+        }
+    },
+    "idle_6s": {
+        "reconciliations": 0,
+        "calls": {},
+        "non_2xx": 0,
+        "tx_body": 0,
+        "rx_body": 0,
+        "api_ms": {},
+        "proc": {
+            "cpu_ms": 0.0,
+            "rss_kib": 17892,
+            "peak_kib": 17892,
+            "write_bytes": 0,
+            "read_bytes": 0
+        }
+    }
+}

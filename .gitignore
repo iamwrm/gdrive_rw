@@ -1,0 +1,32 @@
+# Per-machine state and original private configuration
+/.local-only/
+.drivepair/
+**/local_private*.go
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+auth*.json
+client*.json
+*credentials*.json
+*token*.json
+*secret*.json
+*.log
+
+# Local releases and test output
+/drivepair-go/bin/
+/drivepair-go/drivepair
+/drivepair-go/SHA256SUMS
+/drivepair-go/bench.txt
+/drivepair-go/tests.txt
+*.test
+*.exe
+*.prof
+*.pprof
+__pycache__/
+*.pyc
+.DS_Store
+*.sw?
+*~

@@ -1,0 +1,14 @@
+[Unit]
+Description=DrivePair background uploader for %i
+
+[Service]
+ExecStart=%h/.drivepair/drivepair workspace watch %i
+Restart=on-failure
+RestartSec=15
+UMask=0077
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
