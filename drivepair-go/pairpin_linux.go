@@ -14,8 +14,6 @@ import (
 const pinWidth = 16
 const pinAttr = "user.drivepair.pin"
 
-// Use the open directory's mount ID, not a path prefix or a marker file.
-// Never create an xattr on an unrelated filesystem after an unmount.
 func runPin(cmd string, args []string) error {
 	if cmd == "refresh" && len(args) == 0 {
 		home, err := os.UserHomeDir()
@@ -64,7 +62,6 @@ func (p *pairStore) pinned(e *pairEntry) bool {
 	return false
 }
 
-// Keep Linux's negative caching for unsupported attribute reads (ls -l).
 func (n *pairNode) Getxattr(context.Context, string, []byte) (uint32, syscall.Errno) {
 	return 0, syscall.ENOSYS
 }
@@ -88,8 +85,6 @@ func (n *pairNode) Setxattr(ctx context.Context, attr string, data []byte, flags
 	if err := p.ready(ctx, e); err != nil {
 		return errno(err)
 	}
-	// Persist protection before the first fetch. A failed run is resumable:
-	// the partial cache stays pinned but the caller never sees success.
 	e.Pinned = pin
 	if err := p.commit(edits(e)); err != nil || !pin {
 		return errno(err)
@@ -97,8 +92,6 @@ func (n *pairNode) Setxattr(ctx context.Context, attr string, data []byte, flags
 	return errno(p.prefetch(ctx, e))
 }
 
-// The intent survives a failed pin. Derive completeness from the
-// journaled cache, not a success bit that can go stale after a move.
 func (idx *pairIndex) complete(e *pairEntry) bool {
 	if !e.dir() || !e.Listed {
 		return e.Cached
@@ -111,8 +104,6 @@ func (idx *pairIndex) complete(e *pairEntry) bool {
 	return true
 }
 
-// Each batch shares the mount's HTTP slots and the cold-open protocol.
-// Mutate the queue under the store locks, never hold them while joining.
 func (p *pairStore) prefetch(ctx context.Context, root *pairEntry) error {
 	queue := []*pairEntry{root}
 	var blocked bool
@@ -122,7 +113,7 @@ func (p *pairStore) prefetch(ctx context.Context, root *pairEntry) error {
 		queue = queue[n:]
 		var failure error
 		p.end()
-		pairParallel(n, func(i int) {
+		parallel(n, func(i int) {
 			defer p.begin().end()
 			e := batch[i]
 			if failure != nil || !root.Pinned {

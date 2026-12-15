@@ -33,7 +33,6 @@ func TestHistoryRotation(t *testing.T) {
 	if len(events) != 1 || events[0].Result != "FAILED" || strings.ContainsAny(events[0].String(), "\n\x1b") {
 		t.Fatal(events)
 	}
-	// Force rollover after another event has appeared but before the next poll.
 	p.event("PUSH", "CREATE", "second", "", 5, nil)
 	if err := os.Truncate(name, historyLimit); err != nil {
 		t.Fatal(err)

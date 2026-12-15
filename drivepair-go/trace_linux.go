@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// Only linked into benchmark builds. Never log URLs, headers, IDs or bodies.
 func init() { http.DefaultTransport = benchTransport{http.DefaultTransport} }
 
 type benchTransport struct{ http.RoundTripper }

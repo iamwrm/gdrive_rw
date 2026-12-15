@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Only loopback mock Drive and fresh directories inside an isolated test HOME."""
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +25,19 @@ from worktree import run
 FOLDER = 'application/vnd.google-apps.folder'
 ROOT = 'test-folder'
 API = '/drive/v3/files'
+QUOTED = r"'((?:[^'\\]|\\['\\])*)'"
+TARGET = QUOTED + r' in parents(?: and name = ' + QUOTED + r')?'
+
+
+def list_targets(query):
+    if query.startswith('trashed = false and '):
+        term = r'\(' + TARGET + r'\)'
+        assert re.fullmatch(r'trashed = false and \(' + term + '(?: or ' + term + r')*\)', query), query
+    else:
+        term = TARGET.replace(' in parents', ' in parents and trashed = false')
+        assert re.fullmatch(term, query), query
+    for m in re.finditer(term, query):
+        yield tuple(re.sub(r'\\(.)', r'\1', v) if v is not None else None for v in m.groups())
 
 
 class Mock:
@@ -34,6 +46,8 @@ class Mock:
         self.objects = {}
         self.content = {}
         self.calls = Counter()
+        self.lookups = Counter()
+        self.reads = Counter()
         self.counter = 0
         self.sessions = {}
         self.offline = self.lose_ack = False
@@ -71,15 +85,22 @@ class Mock:
         if self.offline:
             return 503, {}, {}
         if method == 'GET' and path == API + '/generateIds':
-            self.counter += 1
-            return 200, {}, {'ids': [f'new-{self.counter}']}
+            count = int(q['count'])
+            assert 1 <= count <= 1000 and q['space'] == 'drive'
+            self.calls['generateIds'] += 1
+            self.counter += count
+            return 200, {}, {'ids': [f'new-{self.counter - i}' for i in range(count)]}
         if method == 'GET' and path == API:
-            parent = re.match(r"'([^']+)' in parents", q['q'])[1]
-            name = q['q'].split(" and name = '")[-1][:-1] if ' and name = ' in q['q'] else None
-            matches = [o for o in self.objects.values() if o['parents'] == [parent]
-                       and (name is None or name == o['name'])]
+            targets = list(list_targets(q['q']))
+            self.lookups.update(targets)
+            by_parent = {}
+            for parent, name in targets:
+                by_parent.setdefault(parent, set()).add(name)
+            matches = [o for o in self.objects.values() if o['parents'] and
+                       (names := by_parent.get(o['parents'][0])) and (None in names or o['name'] in names)]
             return 200, {}, {'files': matches}
         if method == 'GET':
+            self.reads[uid] += 1
             if uid not in self.objects:
                 return 404, {}, {}
             if q.get('alt') == 'media':
@@ -168,7 +189,6 @@ def wait(condition, seconds=30):
 
 
 def unmount(mnt):
-    # Do not stat a disconnected mount or recurse into it for cleanup.
     mp = str(mnt).replace(' ', r'\040')
     if any(line.split()[4] == mp for line in Path('/proc/self/mountinfo').read_text().splitlines()):
         subprocess.run(['fusermount3', '-u', str(mnt)], check=True, timeout=10)
@@ -209,7 +229,6 @@ def mounted(args, home, mock, profile=False):
 
 
 def pending(binary, home, folder):
-    # Read the same checkpoint + journal view as an offline user.
     status = subprocess.check_output([binary, 'fs', '--folder', folder, '--status'],
                                      env=dict(os.environ, HOME=str(home)), text=True, timeout=10)
     attempts = re.findall(r'^pending inode=\d+ parent=\d+ name=.* attempts=(\d+) ', status, re.M)
@@ -301,8 +320,6 @@ def exercise(args, home, m, report):
         m.lose_ack = True
         save(root / 'large', b'x' * (2 << 20))
         wait(lambda: any(queue()), 8)
-        # The server committed a POST/PUT but lost its reply. Reconciliation
-        # must use durable reserved ID + digest, not upload a second object.
         assert not m.lose_ack
         commits = m.calls['commits']
         proc.kill()
@@ -342,8 +359,6 @@ def exercise(args, home, m, report):
             report['daemon_before'] = before_usage
             report['daemon_after'] = usage(proc.pid)
             assert not any(v['name'].endswith(('.swp', '.pyc', '.o')) for v in m.objects.values())
-            # Fast runs can debounce away an intermediate version. Check
-            # final cloud bytes, not just the request totals.
             projects = [uid for uid, obj in m.objects.items() if obj['name'] == 'project' and obj['parents'] == [ROOT]]
             assert len(projects) == 1
             notes = [uid for uid, obj in m.objects.items() if obj['name'] == 'notes.txt' and obj['parents'] == projects]
@@ -360,7 +375,6 @@ def exercise(args, home, m, report):
 
 
 def crash_loop(args, home, mock, report):
-    """Kill during private multi-page WAL traffic; check independent barriers."""
     mock.offline = True
     state = home / '.drivepair/fs-v1' / ROOT
     rotations = 0
@@ -377,7 +391,7 @@ def crash_loop(args, home, mock, report):
             if i == args.crash_rounds:
                 break
             with (scratch / 'tmp').open('wb') as f:
-                f.write(bytes([i + 1]) * 8192)  # writable flush, no fsync
+                f.write(bytes([i + 1]) * 8192)
             (scratch / 'tmp').replace(small)
             if args.buffered:
                 dfd = os.open(scratch, os.O_DIRECTORY)

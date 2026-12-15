@@ -10,9 +10,6 @@ import (
 	"github.com/hanwen/go-fuse/v2/fuse"
 )
 
-// New files start inline. Non-nil (even empty) means the journal is
-// authoritative. Inline slices are immutable: an uploader can pin a version
-// without holding mu while hashing it or talking to Drive.
 const (
 	pairInlineLimit  = 16 << 10
 	pairInlineBudget = 4 << 20
@@ -24,12 +21,10 @@ type pairHandle struct {
 	p            *pairStore
 	e            *pairEntry
 	write, dsync bool
-	synced       uint64 // generation covered by an explicit inline fsync
+	synced       uint64
 }
 
 func (p *pairStore) handle(e *pairEntry, flags uint32) (*pairHandle, error) {
-	// All handles refer to one inode, even across spill and unlink. Positional
-	// writes use the kernel's offset, never O_APPEND on the backing file.
 	if e.Inline == nil && e.file == nil {
 		f, err := os.OpenFile(p.blob(e.Ino), os.O_RDWR, 0)
 		if err != nil {
@@ -48,6 +43,9 @@ func (h *pairHandle) Release(ctx context.Context) syscall.Errno {
 	e.opened--
 	if e.opened != 0 {
 		return 0
+	}
+	if e.trimOnClose {
+		e.trimOnClose, p.trimmed = false, false
 	}
 	if p.Nodes[e.Ino] != e {
 		p.inline -= len(e.Inline)
@@ -70,8 +68,6 @@ func (h *pairHandle) Read(ctx context.Context, buf []byte, off int64) (fuse.Read
 		data = data[min(int64(len(data)), off):]
 		return fuse.ReadResultData(data[:min(len(data), len(buf))]), 0
 	}
-	// The handle pins the shared blob fd until Release. Linux can splice
-	// from it directly; go-fuse falls back to pread for short reads.
 	return fuse.ReadResultFd(f.Fd(), off, len(buf)), 0
 }
 
@@ -79,9 +75,6 @@ func (p *pairStore) fitsInline(e *pairEntry, size int64) bool {
 	return size >= 0 && size <= pairInlineLimit && p.inline-len(e.Inline)+int(size) <= pairInlineBudget
 }
 
-// Crossing either limit is one-way. The blob and directory must be durable
-// before a record can refer to them. If interrupted, the prior inline version
-// wins and the next spill can replace the unreferenced file.
 func (p *pairStore) spill(e *pairEntry) error {
 	dir := filepath.Join(p.state, "data")
 	f, err := os.CreateTemp(dir, ".spill-")
@@ -97,7 +90,7 @@ func (p *pairStore) spill(e *pairEntry) error {
 			err = os.Rename(f.Name(), p.blob(e.Ino))
 		}
 		if err == nil {
-			err = pairSync(dir)
+			err = syncPath(dir)
 		}
 	}
 	p.mu.Lock()
@@ -115,8 +108,6 @@ func (p *pairStore) spill(e *pairEntry) error {
 	return nil
 }
 
-// For inline writes the caller chooses the reply barrier. Only a blob
-// needs its intent forced under writer, before changing external bytes.
 func (p *pairStore) prepare(e *pairEntry, size int64, data []byte, off int64) (bool, error) {
 	if p.failure != nil {
 		return false, p.failure
@@ -202,8 +193,6 @@ func (h *pairHandle) sync(required bool) syscall.Errno {
 	return errno(f.Sync())
 }
 
-// A close following a forced write needn't wait on unrelated inodes.
-// Capture the generation before the barrier releases both locks.
 func (h *pairHandle) syncInline(required bool) error {
 	gen := h.e.generation
 	if !required && gen != 0 && gen == h.synced {
@@ -233,7 +222,7 @@ func (p *pairStore) truncate(e *pairEntry, h *pairHandle, size int64) error {
 		err = os.Truncate(p.blob(e.Ino), size)
 		if err == nil {
 			p.mu.Unlock()
-			err = pairSync(p.blob(e.Ino))
+			err = syncPath(p.blob(e.Ino))
 			p.mu.Lock()
 		}
 	}

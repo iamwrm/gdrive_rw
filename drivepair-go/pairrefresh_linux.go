@@ -11,8 +11,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Directory ioctl, no pointer argument. Unlike setxattr it does not hold
-// the root inode locked across a kernel entry invalidation.
 const refreshCmd = 0xDA01
 
 func refreshFD(fd int) error {
@@ -21,7 +19,7 @@ func refreshFD(fd int) error {
 		return fmt.Errorf("partial refresh: missing, moved, replaced or ambiguous remote files left unchanged: %w", err)
 	}
 	if err == syscall.ENOTTY {
-		return fmt.Errorf("refresh requires an updated My Drive mount root: %w", err)
+		return fmt.Errorf("refresh requires the root of a compatible fs --my-drive mount: %w", err)
 	}
 	if err != 0 {
 		return fmt.Errorf("refresh incomplete; close open files, check pending changes and retry: %w", err)
@@ -117,8 +115,6 @@ func (n *pairNode) replaceClean(ctx context.Context, id string, t refreshTarget,
 	if !safe() {
 		return syscall.EBUSY
 	}
-	// Stage cached replacements separately. A failed download must leave
-	// the old offline copy and its journal reference intact.
 	cached := e.Cached || p.pinned(e)
 	if cached {
 		dir := filepath.Dir(p.blob(e.Ino))
@@ -134,7 +130,7 @@ func (n *pairNode) replaceClean(ctx context.Context, id string, t refreshTarget,
 			err = os.Chtimes(path, f.ModifiedTime, f.ModifiedTime)
 		}
 		if err == nil {
-			err = pairSync(path)
+			err = syncPath(path)
 		}
 		p.begin()
 		if err != nil {
@@ -146,8 +142,8 @@ func (n *pairNode) replaceClean(ctx context.Context, id string, t refreshTarget,
 		if err = os.Rename(path, p.blob(p.Next)); err != nil {
 			return err
 		}
-		if err = pairSync(dir); err != nil {
-			p.Next++ // Never reuse the number of an orphan after a failed barrier.
+		if err = syncPath(dir); err != nil {
+			p.Next++
 			return err
 		}
 	}

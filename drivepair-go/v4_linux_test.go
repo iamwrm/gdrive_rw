@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,34 @@ import (
 	"syscall"
 	"testing"
 )
+
+func BenchmarkV4Range(b *testing.B) {
+	v, s := setup(b, MiB)
+	c := catalog{api: v.api, dir: b.TempDir()}
+	if err := c.stream(ctx, sample, 0, 4096, io.Discard); err != nil {
+		b.Fatal(err)
+	}
+	data := make([]byte, 4096)
+	for _, n := range []int{1, 512, 16384} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			for i := 1; i < n; i++ {
+				name := filepath.Join(c.dir, "blocks", fmt.Sprintf("%064x.blk", i))
+				if err := os.WriteFile(name, data, 0600); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := c.stream(ctx, sample, 0, 4096, io.Discard); err != nil {
+					b.Fatal(err)
+				}
+			}
+			if s.ranges.Load() != 1 {
+				b.Fatal("unexpected download")
+			}
+		})
+	}
+}
 
 func TestV4SparseRead(t *testing.T) {
 	v, s := setup(t, MiB)
@@ -41,8 +70,12 @@ func TestV4SparseRead(t *testing.T) {
 	if s.ranges.Load() != 1 || s.requests.Load() != 4 {
 		t.Fatal("expected one Range GET and one metadata check across two cache opens", s.requests.Load())
 	}
+	out.Reset()
+	if err = c.stream(ctx, f, huge-2*MiB+1, MiB, &out); err != nil || out.Len() != MiB || out.Bytes()[0] != 1 || out.Bytes()[MiB-1] != 0 || s.ranges.Load() != 2 {
+		t.Fatal("unaligned stream across a cache miss and hit", err)
+	}
 	c.refresh = true
-	if _, err = c.resolve(ctx, "huge"); err != nil || s.requests.Load() != 6 {
+	if _, err = c.resolve(ctx, "huge"); err != nil || s.requests.Load() != 8 {
 		t.Fatal(err)
 	}
 }

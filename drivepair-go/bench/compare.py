@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Linux A/B test. Uses an isolated mount, two checkouts and one disposable Drive folder."""
 import argparse
 from collections import Counter
 from contextlib import contextmanager
@@ -106,8 +105,6 @@ def run(binary, home, folder, api, workspace_only):
             assert len((root / name).read_bytes()) == 4096
 
     def saves(root, first):
-        # Hold one descriptor for ten overwrite + fsync operations. Reopening
-        # between revisions also triggers a separate stale-version read path.
         with (root / names[0]).open('r+b', buffering=0) as f:
             def save(i):
                 f.seek(0)
@@ -116,8 +113,6 @@ def run(binary, home, folder, api, workspace_only):
             return measure(10, save)
 
     if not workspace_only:
-        # Drive asynchronously changes versions during post-upload indexing. Let
-        # that settle before the reference client's strict version check on read.
         time.sleep(25)
         mount = home / 'mnt'
         mount.mkdir()

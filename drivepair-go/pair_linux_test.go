@@ -147,6 +147,7 @@ func TestPairCleanEvictionAndTruncate(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := p.Nodes[root.Children["doc"].Ino]
+	p.trim()
 	if err := p.ensure(ctx, e, false); err != nil {
 		t.Fatal(err)
 	}
@@ -218,8 +219,6 @@ func TestPairReplaceAndRetry(t *testing.T) {
 	}
 }
 
-// Test-only transport injection. Production has no arbitrary API host or
-// no-auth switch; this subprocess cannot use real credentials.
 func TestPairKernelServer(t *testing.T) {
 	endpoint := os.Getenv("DRIVEPAIR_PAIR_MOCK")
 	if endpoint == "" {
@@ -281,14 +280,13 @@ func TestPairKernelServer(t *testing.T) {
 	}
 	defer p.close()
 	if os.Getenv("DRIVEPAIR_PAIR_VARIANT") == "serial" {
-		p.trashWidth = 1
+		p.changeWidth = 1
 	}
 	p.buffered = os.Getenv("DRIVEPAIR_PAIR_BUFFERED") == "1"
 	srv, err := pairMount(mnt, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A visible mount can still be inside go-fuse's startup poll.
 	ready()
 	done := make(chan struct{})
 	go func() { defer close(done); p.worker(ctx) }()

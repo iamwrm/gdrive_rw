@@ -1,14 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"maps"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -19,7 +16,6 @@ import (
 
 	"github.com/hanwen/go-fuse/v2/fs"
 	"github.com/hanwen/go-fuse/v2/fuse"
-	"golang.org/x/oauth2"
 )
 
 type volume struct {
@@ -28,10 +24,10 @@ type volume struct {
 	home     string
 	maxWrite int64
 	ttl      time.Duration
-	edits    sync.Mutex // serialize namespace changes and write opens, not reads
+	edits    sync.Mutex
 	mu       sync.Mutex
 	writer   *node
-	dirs     sync.Map // Drive folder ID -> *listing
+	dirs     sync.Map
 }
 type node struct {
 	fs.Inode
@@ -118,7 +114,6 @@ func (n *node) child(ctx context.Context, id string, f item, out *fuse.EntryOut)
 	return n.NewInode(ctx, x, fs.StableAttr{Mode: out.Mode & syscall.S_IFMT}), x
 }
 
-// Snapshot the writer and its name together, before Release allows a move.
 func (v *volume) writerIn(parent string) (*node, item) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -130,6 +125,50 @@ func (v *volume) writerIn(parent string) (*node, item) {
 		return w, f
 	}
 	return nil, item{}
+}
+
+type listing struct {
+	ready   chan struct{}
+	items   map[string]item
+	expires time.Time
+	err     error
+}
+
+func (v *volume) list(ctx context.Context, parent, name string) (map[string]item, error) {
+	if v.ttl == 0 {
+		return v.api.list(ctx, parent, name)
+	}
+	for {
+		value, ok := v.dirs.Load(parent)
+		if !ok {
+			if name != "" {
+				return v.api.list(ctx, parent, name)
+			}
+			l := &listing{ready: make(chan struct{})}
+			if _, loaded := v.dirs.LoadOrStore(parent, l); loaded {
+				continue
+			}
+			l.items, l.err = v.api.list(ctx, parent, "")
+			if l.err != nil {
+				v.dirs.CompareAndDelete(parent, l)
+			} else {
+				l.expires = time.Now().Add(v.ttl)
+				time.AfterFunc(v.ttl, func() { v.dirs.CompareAndDelete(parent, l) })
+			}
+			close(l.ready)
+			return l.items, l.err
+		}
+		l := value.(*listing)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-l.ready:
+		}
+		if l.err == nil && time.Now().Before(l.expires) {
+			return l.items, nil
+		}
+		v.dirs.CompareAndDelete(parent, l)
+	}
 }
 
 func (n *node) Lookup(ctx context.Context, name string, out *fuse.EntryOut) (*fs.Inode, syscall.Errno) {
@@ -187,10 +226,8 @@ func (n *node) Mkdir(ctx context.Context, name string, mode uint32, out *fuse.En
 	if e != nil {
 		return nil, errno(e)
 	}
-	b, _ := json.Marshal(map[string]any{"name": name, "mimeType": folder, "parents": []string{p.ID}})
-	var f item
 	defer n.v.dirs.Delete(p.ID)
-	e = n.v.api.request(ctx, "POST", files+"?fields="+fields, bytes.NewReader(b), map[string]string{"Content-Type": "application/json"}, decode(&f))
+	f, e := n.v.api.mkdir(ctx, p.ID, name, "")
 	if e != nil {
 		return nil, errno(e)
 	}
@@ -229,25 +266,16 @@ func mount(args []string) error {
 		return e
 	}
 	home = filepath.Join(home, ".drivepair")
-	data, e := os.ReadFile(filepath.Join(home, "auth.json"))
+	ctx := context.Background()
+	d, e := driveClient(ctx, home, *writes != 0)
 	if e != nil {
 		return e
 	}
-	var c credentials
-	if json.Unmarshal(data, &c) != nil || c.Refresh == "" || c.ID == "" || c.Secret == "" {
-		return errors.New("invalid credentials, run login")
-	}
-	if c.ReadOnly && *writes != 0 {
-		return errors.New("read-only authorization; login with --allow-write to enable writes")
-	}
-	lock, e := os.OpenFile(filepath.Join(home, "go.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	lock, e := lockFile(home, "go.lock", syscall.LOCK_EX|syscall.LOCK_NB)
 	if e != nil {
 		return e
 	}
 	defer lock.Close()
-	if e = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
-		return e
-	}
 	dir, e := filepath.Abs(flags.Arg(0))
 	if e != nil {
 		return e
@@ -269,12 +297,6 @@ func mount(args []string) error {
 	if _, e = os.Stat("/dev/fuse"); e != nil {
 		return e
 	}
-	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second})
-	conf := c.config()
-	client := conf.Client(ctx, &oauth2.Token{RefreshToken: c.Refresh})
-	client.Timeout = 30 * time.Minute
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	d := &drive{client, host, make(chan struct{}, 8)}
 	root, e := d.meta(ctx, *id)
 	if e != nil {
 		return e
@@ -300,18 +322,23 @@ func mount(args []string) error {
 		return e
 	}
 	fmt.Println("Mounted", dir, "(Ctrl+C to unmount)")
+	waitMount(server)
+	return nil
+}
+
+func waitMount(server *fuse.Server) {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(signals)
 	go func() {
 		for range signals {
-			if e := server.Unmount(); e != nil {
-				fmt.Fprintln(os.Stderr, e)
+			if err := server.Unmount(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
 			} else {
 				return
 			}
 		}
 	}()
 	server.Wait()
-	return nil
+	signal.Stop(signals)
+	close(signals)
 }

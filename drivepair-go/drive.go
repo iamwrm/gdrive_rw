@@ -12,6 +12,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -133,16 +134,83 @@ func (d *drive) meta(ctx context.Context, id string) (item, error) {
 	}
 	return f, err
 }
-func quote(s string) string {
-	return "'" + strings.NewReplacer("\\", "\\\\", "'", "\\'").Replace(s) + "'"
-}
-func (d *drive) list(ctx context.Context, parent, name string) (map[string]item, error) {
-	q := quote(parent) + " in parents and trashed = false"
-	if name != "" {
-		q += " and name = " + quote(name)
+
+var driveEscaper = strings.NewReplacer("\\", "\\\\", "'", "\\'")
+
+func quote(s string) string { return "'" + driveEscaper.Replace(s) + "'" }
+
+type driveTarget struct{ parent, name string }
+
+func (t driveTarget) predicate(suffix string) string {
+	q := quote(t.parent) + " in parents" + suffix
+	if t.name != "" {
+		q += " and name = " + quote(t.name)
 	}
-	v := url.Values{"q": {q}, "fields": {"nextPageToken,incompleteSearch,files(" + fields + ")"}, "pageSize": {"1000"}}
+	return q
+}
+
+func addMatch[K comparable](out map[K]item, key K, f item) {
+	if _, ok := out[key]; ok {
+		f = item{}
+	}
+	out[key] = f
+}
+
+func (d *drive) list(ctx context.Context, parent, name string) (map[string]item, error) {
 	out := map[string]item{}
+	q := driveTarget{parent, name}.predicate(" and trashed = false")
+	err := d.listPages(ctx, q, func(f item) error {
+		addMatch(out, f.Name, f)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (d *drive) listTargets(ctx context.Context, targets []driveTarget) (map[driveTarget]item, error) {
+	out := make(map[driveTarget]item)
+	for len(targets) != 0 {
+		var terms []string
+		size := 0
+		for _, t := range targets {
+			term := "(" + t.predicate("") + ")"
+			size += len(url.QueryEscape(term)) + len(" or ")
+			if size > 1500 && len(terms) != 0 {
+				break
+			}
+			terms = append(terms, term)
+		}
+		group := targets[:len(terms)]
+		q := "trashed = false and (" + strings.Join(terms, " or ") + ")"
+		if len(group) == 1 {
+			q = group[0].predicate(" and trashed = false")
+		}
+		err := d.listPages(ctx, q, func(f item) error {
+			if len(f.Parents) != 1 || f.Trashed {
+				return syscall.EIO
+			}
+			key := driveTarget{f.Parents[0], f.Name}
+			if !slices.Contains(group, key) {
+				key.name = ""
+				if !slices.Contains(group, key) {
+					return syscall.EIO
+				}
+			}
+			addMatch(out, key, f)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		targets = targets[len(group):]
+	}
+	return out, nil
+}
+
+func (d *drive) listPages(ctx context.Context, q string, visit func(item) error) error {
+	v := url.Values{"q": {q}, "fields": {"nextPageToken,incompleteSearch,files(" + fields + ")"}, "pageSize": {"1000"}}
 	for {
 		var page struct {
 			NextPageToken    string
@@ -150,20 +218,18 @@ func (d *drive) list(ctx context.Context, parent, name string) (map[string]item,
 			Files            []item
 		}
 		if err := d.request(ctx, "GET", files+"?"+v.Encode(), nil, nil, decode(&page)); err != nil {
-			return nil, err
+			return err
 		}
 		if page.IncompleteSearch {
-			return nil, syscall.EIO
+			return syscall.EIO
 		}
 		for _, f := range page.Files {
-			if _, ok := out[f.Name]; ok {
-				out[f.Name] = item{}
-			} else {
-				out[f.Name] = f
+			if err := visit(f); err != nil {
+				return err
 			}
 		}
 		if page.NextPageToken == "" {
-			return out, nil
+			return nil
 		}
 		v.Set("pageToken", page.NextPageToken)
 	}
@@ -179,11 +245,12 @@ func (d *drive) chunk(ctx context.Context, f item, start, end int64) ([]byte, er
 		} else if r.StatusCode != 200 || start != 0 || end != f.Size {
 			return syscall.EIO
 		}
-		var err error
-		data, err = io.ReadAll(io.LimitReader(r.Body, end-start+1))
-		if int64(len(data)) != end-start {
+		buf := bytes.NewBuffer(make([]byte, 0, end-start+bytes.MinRead))
+		n, err := buf.ReadFrom(io.LimitReader(r.Body, end-start+1))
+		if n != end-start {
 			return syscall.EIO
 		}
+		data = buf.Bytes()
 		return err
 	})
 	if err != nil {
@@ -199,6 +266,17 @@ func (d *drive) chunk(ctx context.Context, f item, start, end int64) ([]byte, er
 	return data, nil
 }
 
+func (d *drive) mkdir(ctx context.Context, parent, name, id string) (item, error) {
+	meta := map[string]any{"name": name, "parents": []string{parent}, "mimeType": folder}
+	if id != "" {
+		meta["id"] = id
+	}
+	body, _ := json.Marshal(meta)
+	var f item
+	err := d.request(ctx, "POST", files+"?fields="+fields, bytes.NewReader(body), map[string]string{"Content-Type": "application/json"}, decode(&f))
+	return f, err
+}
+
 func (d *drive) upload(ctx context.Context, old item, parent string, file *os.File) (item, error) {
 	var out item
 	if _, e := file.Seek(0, 0); e != nil {
@@ -212,15 +290,9 @@ func (d *drive) upload(ctx context.Context, old item, parent string, file *os.Fi
 	if _, e = file.Seek(0, 0); e != nil {
 		return out, e
 	}
-	return d.uploadSnapshot(ctx, old, parent, file, size, fmt.Sprintf("%x", hash.Sum(nil)), size == 0)
+	return d.uploadReserved(ctx, old, parent, file, size, fmt.Sprintf("%x", hash.Sum(nil)), size == 0, "")
 }
 
-// The caller owns an immutable, rewound snapshot and has already hashed it.
-func (d *drive) uploadSnapshot(ctx context.Context, old item, parent string, body io.Reader, size int64, sum string, small bool) (item, error) {
-	return d.uploadReserved(ctx, old, parent, body, size, sum, small, "")
-}
-
-// An optional pre-generated Drive ID makes retries of a create idempotent.
 func (d *drive) uploadReserved(ctx context.Context, old item, parent string, body io.Reader, size int64, sum string, small bool, createID string) (item, error) {
 	var out item
 	var e error
@@ -231,7 +303,6 @@ func (d *drive) uploadReserved(ctx context.Context, old item, parent string, bod
 		if e != nil {
 			return out, e
 		}
-		// Drive may bump the version after indexing an upload without changing bytes.
 		unchanged := old.MD5Checksum != "" && old.MD5Checksum == now.MD5Checksum && old.Size == now.Size
 		if (now.Version != old.Version && !unchanged) || now.Name != old.Name || len(now.Parents) != 1 || now.Parents[0] != parent {
 			return out, syscall.ESTALE
@@ -239,14 +310,15 @@ func (d *drive) uploadReserved(ctx context.Context, old item, parent string, bod
 		path += "/" + url.PathEscape(old.ID)
 		method = "PATCH"
 	} else {
-		m, e := d.list(ctx, parent, old.Name)
-		if e != nil {
-			return out, e
-		}
-		if len(m) > 0 {
-			return out, syscall.EEXIST
-		}
-		if createID != "" {
+		if createID == "" {
+			m, e := d.list(ctx, parent, old.Name)
+			if e != nil {
+				return out, e
+			}
+			if len(m) > 0 {
+				return out, syscall.EEXIST
+			}
+		} else {
 			meta["id"] = createID
 		}
 		meta["name"] = old.Name

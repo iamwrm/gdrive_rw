@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"golang.org/x/sys/unix"
 	"io"
 	"net/http"
 	"net/url"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+	"golang.org/x/sys/unix"
 )
 
 const workUsage = "usage: drivepair workspace checkout NAME {FOLDER_ID|/path/from/MyDrive} [--mirror] | workspace {watch|push|status} NAME"
@@ -44,6 +44,18 @@ type project struct {
 	api        *drive
 	dir, state string
 	index      map[string]record
+}
+
+func lockFile(dir, name string, flags int) (*os.File, error) {
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err = syscall.Flock(int(f.Fd()), flags); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 func workspace(args []string) error {
@@ -85,14 +97,11 @@ func workspace(args []string) error {
 		return err
 	}
 	if action != "status" {
-		lock, err := os.OpenFile(filepath.Join(p.state, "lock"), os.O_CREATE|os.O_RDWR, 0600)
+		lock, err := lockFile(p.state, "lock", syscall.LOCK_EX|syscall.LOCK_NB)
 		if err != nil {
-			return err
+			return fmt.Errorf("lock workspace: %w", err)
 		}
 		defer lock.Close()
-		if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-			return fmt.Errorf("workspace busy: %w", err)
-		}
 	}
 	data, err := os.ReadFile(filepath.Join(p.state, "index.json"))
 	if action == "checkout" {
@@ -134,8 +143,11 @@ func driveClient(ctx context.Context, base string, write bool) (*drive, error) {
 		return nil, err
 	}
 	var c credentials
-	if json.Unmarshal(data, &c) != nil || c.Refresh == "" || (write && c.ReadOnly) {
-		return nil, errors.New("missing or insufficient Google Drive credentials")
+	if json.Unmarshal(data, &c) != nil || c.Refresh == "" || c.ID == "" || c.Secret == "" {
+		return nil, errors.New("invalid credentials, run login")
+	}
+	if write && c.ReadOnly {
+		return nil, errors.New("read-only authorization; login with --allow-write to enable writes")
 	}
 	conf := c.config()
 	client := conf.Client(context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Timeout: 30 * time.Second}), &oauth2.Token{RefreshToken: c.Refresh})
@@ -263,6 +275,29 @@ func reserve(dir string, size int64) error {
 	return nil
 }
 
+func parallel(n int, run func(int)) {
+	var wg sync.WaitGroup
+	wg.Add(n)
+	for i := range n {
+		go func() {
+			defer wg.Done()
+			run(i)
+		}()
+	}
+	wg.Wait()
+}
+
+func transferFiles[T any](ctx context.Context, jobs <-chan T, transfer func(T)) {
+	parallel(min(4, len(jobs)), func(int) {
+		for job := range jobs {
+			if ctx.Err() != nil {
+				return
+			}
+			transfer(job)
+		}
+	})
+}
+
 func (p *project) fetch(ctx context.Context, base, id string) error {
 	if err := p.enumerate(ctx, base, ".", id); err != nil {
 		return err
@@ -287,31 +322,14 @@ func (p *project) fetch(ctx context.Context, base, id string) error {
 	if err := reserve(base, total); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	var wg sync.WaitGroup
-	var once sync.Once
-	var failure error
-	for range min(4, len(jobs)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := range jobs {
-				if ctx.Err() != nil {
-					return
-				}
-				if err := p.api.download(ctx, j.file, filepath.Join(base, j.path)); err != nil {
-					once.Do(func() { failure = fmt.Errorf("download %q: %w", j.path, err); cancel() })
-					return
-				}
-			}
-		}()
-	}
-	wg.Wait()
-	if failure != nil {
-		return failure
-	}
-	if err := ctx.Err(); err != nil {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	transferFiles(ctx, jobs, func(j job) {
+		if err := p.api.download(ctx, j.file, filepath.Join(base, j.path)); err != nil {
+			cancel(fmt.Errorf("download %q: %w", j.path, err))
+		}
+	})
+	if err := context.Cause(ctx); err != nil {
 		return err
 	}
 	for path, r := range p.index {

@@ -107,7 +107,7 @@ func login(args []string) error {
 		}
 		*binary = "skip"
 	} else if flags.NArg() != 1 || !regexp.MustCompile("^[-a-zA-Z0-9_.@]+$").MatchString(host) || host[0] == '-' {
-		return errors.New("usage: drivepair login [--client client.json] [--install linux-binary] user@server")
+		return errors.New("usage: drivepair login [--client FILE] [--allow-write] {--save-only FILE | [--install BINARY|skip] user@server}")
 	}
 	data, err := os.ReadFile(*client)
 	if err != nil {
@@ -186,7 +186,7 @@ func run() error {
 			return pairCommand(os.Args[2:])
 		}
 	}
-	return errors.New("usage: drivepair login [options] user@server | mount [options] DIRECTORY | workspace | v4 | fs | pin PATH | unpin PATH | refresh | history | version")
+	return errors.New("usage: drivepair {login|fs|pin|unpin|refresh|history|mount|workspace|v4|version} [arguments]")
 }
 func main() {
 	if err := run(); err != nil {

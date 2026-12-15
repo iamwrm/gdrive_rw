@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Strict --my-drive comparison. Test binaries only, inside a private EC2 run."""
 import argparse
 import json
 import os
@@ -43,9 +42,6 @@ def pin(binary, count, delay):
                     offline_after_kill=count)
 
 
-# Use a blocking wait for rm. Python's subprocess timeout polls with
-# increasing sleeps, rounding a millisecond command up to the next poll.
-# Apply the deadline to the harness, not to the timed subprocess.
 def trash(binary, delay, count, rounds, shell=False):
     with fixture(binary, 'auto') as (opts, home, m):
         for r in range(rounds):
@@ -154,7 +150,6 @@ def main():
     a = p.parse_args()
     if not __debug__ or a.output.exists() or not 0 <= a.delay <= .6 or not 1 <= a.files <= 80:
         p.error('assertions required, use fresh output, 0..0.6 s delay, 1..80 files')
-    # Avoid TCP listen-backlog retransmissions when comparing fan-out widths.
     ThreadingHTTPServer.request_queue_size = 64
     b = a.binary.resolve()
     report = dict(base_s=a.delay, files=a.files)

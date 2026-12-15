@@ -27,7 +27,6 @@ type syncEvent struct {
 	Result                  string
 }
 
-// Capture names before releasing the namespace lock, especially for queued moves.
 func (p *pairStore) relative(d *pairEntry, name string) string {
 	parts := []string{name}
 	for ; d != nil && d.Ino != 1; d = p.Nodes[d.Parent] {
@@ -52,7 +51,6 @@ func (p *pairStore) event(direction, action, path, to string, size int64, err er
 	case err != nil:
 		result = "FAILED"
 	}
-	// Never persist raw errors: HTTP diagnostics may contain credentials.
 	p.historyMu.Lock()
 	defer p.historyMu.Unlock()
 	e := syncEvent{time.Now().UTC(), direction, action, path, to, size, result}
@@ -61,7 +59,6 @@ func (p *pairStore) event(direction, action, path, to string, size int64, err er
 	}
 }
 
-// Diagnostic only: a history failure must not affect the write-back journal.
 func appendEvent(path string, e syncEvent) error {
 	b, err := json.Marshal(e)
 	if err != nil {
@@ -97,8 +94,6 @@ type historyCursor struct {
 	offset int64
 }
 
-// Track the inode, not its name: a follower can finish the old generation
-// after rotation. Keep partial lines for the next read.
 func (c *historyCursor) read(path string, accept func(syncEvent)) error {
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {

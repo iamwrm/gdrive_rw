@@ -15,9 +15,6 @@ import (
 
 const reconcileInterval = 5 * time.Minute
 
-// Only the scheduler owns this fd and its watch descriptor map. The kernel
-// buffers saves during uploads. On overflow or a directory move, discard
-// the mapping and rebuild it while rescanning the tree.
 type notifier struct {
 	fd   int
 	dirs map[int]string
@@ -140,7 +137,6 @@ func (p *project) watch(ctx context.Context) error {
 			}
 			fmt.Fprintln(os.Stderr, "push:", err)
 		}
-		// Coalesce bursts before persisting; idle trees perform no file I/O.
 		select {
 		case <-ctx.Done():
 			return nil

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Loopback-only cost isolation. Overlays affect disposable test binaries, never drivepair."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +28,46 @@ def build(path, variant):
 
     if variant in ('pin1', 'pin8'):
         change('pairpin_linux.go', 'const pinWidth = 16', 'const pinWidth = ' + variant[3:])
+    elif variant == 'upload1':
+        change('pairwrite_linux.go', 'len(batch) < 4', 'len(batch) < 1')
+    elif variant == 'single_intents':
+        change('pairwrite_linux.go', 'reserved := p.recordUploads(batch)', '''
+        var reserved []*pairJob
+        for i := range batch {
+            reserved = append(reserved, p.recordUploads(batch[i:i+1])...)
+        }''')
+    elif variant == 'single_ids':
+        sig = 'func (d *drive) reserveJobs(ctx context.Context, jobs []*pairJob) error {'
+        change('pairwrite_linux.go', sig, sig + '''
+        if len(jobs) > 1 {
+            errs := make([]error, len(jobs))
+            parallel(len(jobs), func(i int) { errs[i] = d.reserveJobs(ctx, jobs[i:i+1]) })
+            return errors.Join(errs...)
+        }''')
+    elif variant == 'single_ancestors':
+        change('pairwrite_linux.go', 'f, err := parents[a.ID]()', 'f, err := p.api.meta(ctx, a.ID)')
+    elif variant == 'single_upload_names':
+        sig = 'func (d *drive) checkJobs(ctx context.Context, jobs []*pairJob) {'
+        change('pairwrite_linux.go', sig, sig + '''
+        if len(jobs) > 1 {
+            parallel(len(jobs), func(i int) { d.checkJobs(ctx, jobs[i:i+1]) })
+            return
+        }''')
+    elif variant == 'single_change_names':
+        change('pairchange_linux.go', 'p.api.syncChanges(ctx, jobs)',
+               'parallel(len(jobs), func(i int) { p.api.syncChanges(ctx, jobs[i:i+1]) })')
+    elif variant == 'serial_preflight':
+        body = Path('pairwrite_linux.go').read_text()
+        start = body.index('if p.RootID == "" {\n\t\tcheck(0)')
+        end = body.index('var pending []*pairJob', start)
+        change('pairwrite_linux.go', body[start:end], 'parallel(len(batch), check)\npreflight()\n')
+    elif variant == 'idle':
+        change('pairwrite_linux.go', 'busy = p.RootID != ""', 'busy = false')
+    elif variant == 'metadata4':
+        change('pair_linux.go', 'changeWidth: 8', 'changeWidth: 4')
+    elif variant == 'serial_names':
+        change('pairchange_linux.go', 'if len(jobs) == p.changeWidth {',
+               'if c.Parent != 0 || c.Base.dir() || len(jobs) == p.changeWidth {')
     elif variant == 'poll':
         change('pairwrite_linux.go', 'case <-p.changesReady:', 'case <-((<-chan struct{})(nil)):')
     elif variant == 'wake4':
@@ -58,7 +97,6 @@ def build(path, variant):
 
 
 def parallel(root, jobs=16, count=32):
-    # Independent directories avoid the same-parent VFS namespace lock.
     barrier = threading.Barrier(jobs, timeout=30)
 
     def work(i):

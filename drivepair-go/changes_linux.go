@@ -1,12 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,8 +16,6 @@ import (
 
 const trashGrace = 30 * time.Second
 
-// An inode alone can be reused after unlink. Require a filesystem that also
-// exposes creation time, and pin the checkout root before acting on absences.
 func objectKey(path string) (string, error) {
 	var s unix.Statx_t
 	if err := unix.Statx(unix.AT_FDCWD, path, unix.AT_SYMLINK_NOFOLLOW, unix.STATX_INO|unix.STATX_BTIME|unix.STATX_TYPE, &s); err != nil {
@@ -48,8 +43,6 @@ func (p *project) absent(path string) error {
 	return nil
 }
 
-// Reconcile names before uploading contents. Directory moves rekey all
-// descendants, so restart planning after each successful server mutation.
 func (q *uploadQueue) applyChanges(ctx context.Context, force bool) error {
 	p := q.p
 	for {
@@ -94,15 +87,13 @@ func (q *uploadQueue) applyChanges(ctx context.Context, force bool) error {
 			break
 		}
 		if !moved {
-			// A copy across filesystems must be acknowledged before its old version
-			// can go to trash. Never trash a batch if any upload is still pending.
 			if len(missing) != len(q.jobs) {
 				return nil
 			}
 			if len(missing) > 20 {
 				return fmt.Errorf("refusing bulk trash of %d paths; review the worktree", len(missing))
 			}
-			src := missing[len(missing)-1] // descendants first
+			src := missing[len(missing)-1]
 			if time.Now().Before(q.jobs[src].Due) {
 				if force {
 					return fmt.Errorf("trash still within %s safety window; retry push later", trashGrace)
@@ -122,7 +113,6 @@ func (q *uploadQueue) applyChanges(ctx context.Context, force bool) error {
 	}
 }
 
-// dst == "" means Drive trash, never permanent deletion.
 func (p *project) changeRemote(ctx context.Context, src, dst string) error {
 	if err := p.absent(src); err != nil {
 		return err
@@ -147,30 +137,24 @@ func (p *project) changeRemote(ctx context.Context, src, dst string) error {
 	if !old.dir() && (old.MD5Checksum == "" || old.MD5Checksum != current.MD5Checksum) {
 		return syscall.ESTALE
 	}
-	params := url.Values{"fields": {fields}}
-	update := map[string]any{}
+	var newParent, name string
 	alreadyMoved := false
 	if dst == "" {
 		if old.dir() {
-			children, err := p.api.list(ctx, old.ID, "")
-			if err != nil {
+			if err := p.api.checkVacant(ctx, old.ID, ""); err != nil {
 				return err
 			}
-			if len(children) != 0 {
-				return syscall.ENOTEMPTY
-			}
 		}
-		update["trashed"] = true
 	} else {
 		key, err := objectKey(filepath.Join(p.dir, dst))
 		if err != nil || key != rec.Key {
 			return syscall.ESTALE
 		}
-		newParent, err := p.folder(ctx, filepath.Dir(dst))
+		newParent, err = p.folder(ctx, filepath.Dir(dst))
 		if err != nil {
 			return err
 		}
-		name := filepath.Base(dst)
+		name = filepath.Base(dst)
 		alreadyMoved = current.Name == name && current.Parents[0] == newParent
 		matches, err := p.api.list(ctx, newParent, name)
 		if err != nil {
@@ -178,11 +162,6 @@ func (p *project) changeRemote(ctx context.Context, src, dst string) error {
 		}
 		if f, ok := matches[name]; ok && f.ID != old.ID {
 			return syscall.EEXIST
-		}
-		update["name"] = name
-		if newParent != parent {
-			params.Set("removeParents", parent)
-			params.Set("addParents", newParent)
 		}
 	}
 	if !alreadyMoved {
@@ -192,9 +171,8 @@ func (p *project) changeRemote(ctx context.Context, src, dst string) error {
 		if err := p.absent(src); err != nil {
 			return err
 		}
-		data, _ := json.Marshal(update)
-		var result item
-		if err = p.api.request(ctx, "PATCH", files+"/"+url.PathEscape(old.ID)+"?"+params.Encode(), bytes.NewReader(data), map[string]string{"Content-Type": "application/json"}, decode(&result)); err != nil {
+		result, err := p.api.patchEntry(ctx, current, newParent, name, map[string]string{"Content-Type": "application/json"})
+		if err != nil {
 			return err
 		}
 		if result.ID != old.ID || result.Trashed != (dst == "") {

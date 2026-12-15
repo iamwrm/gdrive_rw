@@ -5,14 +5,11 @@ import (
 	"context"
 	"errors"
 	"math/rand/v2"
-	"sync"
+	"slices"
 	"syscall"
 	"time"
 )
 
-// The namespace and its operation enter the WAL together. A zero parent
-// means trash. Parent inode numbers let a move target an offline mkdir
-// whose Drive ID has not been assigned yet.
 type pairChange struct {
 	Seq, Parent    uint64
 	Name           string
@@ -24,8 +21,6 @@ type pairChange struct {
 	link           *list.Element
 }
 
-// The WAL owns Changes. Rebuild these two indexes in sequence order on
-// open so selecting four jobs never has to regroup the entire backlog.
 func (p *pairStore) track(c *pairChange) {
 	if p.byID == nil {
 		p.byID = make(map[string][]*pairChange)
@@ -53,64 +48,65 @@ func (p *pairStore) schedule(d *pairDelta, base item, parent uint64, name string
 	}
 }
 
-// Only the oldest operation for each ID is eligible. Moves and directory
-// removals stay serial; unrelated ordinary files can go to Trash together.
 type changeJob struct {
-	change *pairChange
-	parent string
-	ack    item
-	err    error
+	change  *pairChange
+	parent  string
+	headers map[string]string
+	ack     item
+	err     error
+}
+
+func (j changeJob) overlaps(other changeJob) bool {
+	c, o := j.change, other.change
+	return c.Base.at(other.parent, o.Name) || o.Base.at(j.parent, c.Name) ||
+		j.parent == other.parent && c.Name == o.Name
 }
 
 func (p *pairStore) changeBatch(now time.Time) []changeJob {
-	jobs := make([]changeJob, 0, min(len(p.Changes), p.trashWidth))
+	jobs := make([]changeJob, 0, min(len(p.Changes), p.changeWidth))
 	for link := p.order.Front(); link != nil; link = link.Next() {
 		c := link.Value.(*pairChange)
-		if p.byID[c.Base.ID][0] != c || now.Before(c.Due) {
-			continue
-		}
-		serial := c.Parent != 0 || c.Base.dir()
-		if serial && len(jobs) != 0 {
-			continue
-		}
 		j := changeJob{change: c}
 		if c.Parent != 0 {
 			j.parent = p.folderID(p.Nodes[c.Parent])
-			if j.parent == "" {
+		}
+		if p.byID[c.Base.ID][0] != c || now.Before(c.Due) || (c.Parent != 0 && j.parent == "") {
+			if len(jobs) != 0 && c.Parent != 0 {
+				break
+			}
+			continue
+		}
+		if len(jobs) != 0 {
+			first := jobs[0].change
+			switch {
+			case (c.Parent == 0) != (first.Parent == 0):
+				return jobs
+			case c.Parent != 0:
+				if c.Base.dir() || first.Base.dir() || slices.ContainsFunc(jobs, j.overlaps) {
+					return jobs
+				}
+			case first.Base.dir():
+				if !c.Base.dir() || first.Base.Parents[0] != c.Base.Parents[0] {
+					return jobs
+				}
+			case c.Base.dir():
 				continue
 			}
 		}
 		jobs = append(jobs, j)
-		if serial || len(jobs) == p.trashWidth {
+		if len(jobs) == p.changeWidth {
 			break
 		}
 	}
 	return jobs
 }
 
-func pairParallel(n int, run func(int)) {
-	var wg sync.WaitGroup
-	wg.Add(n)
-	for i := range n {
-		go func() {
-			defer wg.Done()
-			run(i)
-		}()
-	}
-	wg.Wait()
-}
-
 func (p *pairStore) sendChanges(ctx context.Context, jobs []changeJob) {
-	pairParallel(len(jobs), func(i int) {
-		j := &jobs[i]
-		j.ack, j.err = p.api.syncChange(ctx, j.change, j.parent)
-	})
+	p.api.syncChanges(ctx, jobs)
 	defer p.begin().end()
 	if p.failure != nil {
 		return
 	}
-	// The IDs are independent. Keep their individual replay records
-	// but use one status lock and one durability barrier per batch.
 	var ds []pairDelta
 	for _, j := range jobs {
 		if j.err == nil || ctx.Err() == nil {
@@ -133,7 +129,6 @@ func (p *pairStore) sendChanges(ctx context.Context, jobs []changeJob) {
 	p.commit(ds...)
 }
 
-// Don't upload beneath a directory that has not moved yet.
 func (p *pairStore) changing(e *pairEntry) bool {
 	for ; e.Ino != 1; e = p.Nodes[e.Parent] {
 		if len(p.byID[p.slot(e).Base.ID]) != 0 {
@@ -143,40 +138,83 @@ func (p *pairStore) changing(e *pairEntry) bool {
 	return false
 }
 
-// The durable ID, rather than a second name search, identifies the
-// source. A successful remote PATCH may have lost its reply. Reconcile
-// that exact ID before retrying; never issue a permanent DELETE.
-func (d *drive) syncChange(ctx context.Context, c *pairChange, parent string) (item, error) {
+func (j *changeJob) target() driveTarget {
+	if j.change.Parent == 0 {
+		return driveTarget{parent: j.change.Base.ID}
+	}
+	return driveTarget{j.parent, j.change.Name}
+}
+
+func (d *drive) syncChanges(ctx context.Context, jobs []changeJob) {
+	parallel(len(jobs), func(i int) {
+		j := &jobs[i]
+		j.err = j.prepare(ctx, d)
+		if j.headers != nil && j.change.Parent == 0 && !j.change.Base.dir() {
+			j.ack, j.err = j.patch(ctx, d)
+			j.headers = nil
+		}
+	})
+	var targets []driveTarget
+	for i := range jobs {
+		if jobs[i].headers != nil {
+			targets = append(targets, jobs[i].target())
+		}
+	}
+	if len(targets) == 0 {
+		return
+	}
+	matches, err := d.listTargets(ctx, targets)
+	parallel(len(jobs), func(i int) {
+		j := &jobs[i]
+		if j.headers == nil {
+			return
+		}
+		if err != nil {
+			j.err = err
+		} else if _, found := matches[j.target()]; found {
+			j.err = syscall.EEXIST
+			if j.change.Parent == 0 {
+				j.err = syscall.ENOTEMPTY
+			}
+		} else {
+			j.ack, j.err = j.patch(ctx, d)
+		}
+	})
+}
+
+func (j *changeJob) prepare(ctx context.Context, d *drive) error {
+	c := j.change
 	old := c.Base
 	f, headers, err := d.readForPatch(ctx, old.ID)
 	if err != nil {
-		return item{}, err
+		return err
 	}
 	trash := c.Parent == 0
 	if f.ID != old.ID || f.dir() != old.dir() {
-		return item{}, syscall.ESTALE
+		return syscall.ESTALE
 	}
 	if trash && f.Trashed {
-		return f, nil
+		j.ack = f
+		return nil
 	}
 	if !f.dir() && (old.MD5Checksum == "" || f.MD5Checksum != old.MD5Checksum || f.Size != old.Size) {
-		return item{}, syscall.ESTALE
+		return syscall.ESTALE
 	}
-	if !trash && f.at(parent, c.Name) {
-		return f, nil
+	if !trash && f.at(j.parent, c.Name) {
+		j.ack = f
+		return nil
 	}
 	if !f.at(old.Parents[0], old.Name) {
-		return item{}, syscall.ESTALE
+		return syscall.ESTALE
 	}
-	if !trash {
-		err = d.checkVacant(ctx, parent, c.Name)
-	} else if f.dir() {
-		err = d.checkVacant(ctx, f.ID, "")
-	}
-	if err != nil {
-		return item{}, err
-	}
-	out, err := d.patchEntry(ctx, f, parent, c.Name, headers)
+	j.headers = headers
+	return nil
+}
+
+func (j *changeJob) patch(ctx context.Context, d *drive) (item, error) {
+	c, parent := j.change, j.parent
+	old, trash := c.Base, c.Parent == 0
+	out, err := d.patchEntry(ctx, old, parent, c.Name, j.headers)
 	if err != nil {
 		return item{}, err
 	}
@@ -186,9 +224,6 @@ func (d *drive) syncChange(ctx context.Context, c *pairChange, parent string) (i
 	return out, nil
 }
 
-// Called by the single publisher with both locks held. Carry the verified
-// baseline into the next move, or into the current slot (possibly replaced
-// by a local atomic save). Replay never has to infer a move from a path.
 func (p *pairStore) finishChange(c *pairChange, ack item, err error) pairDelta {
 	if err != nil {
 		c.Attempts++
@@ -228,7 +263,6 @@ func (p *pairStore) retryAt(err error, attempt int) time.Time {
 	}
 	due := time.Now().Add(delay)
 	if p.RootID != "" && (errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EIO)) {
-		// A quota response or outage is not specific to one inode.
 		var limited *rateLimit
 		if errors.As(err, &limited) && limited.until.After(due) {
 			due = limited.until

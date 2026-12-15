@@ -166,6 +166,52 @@ func rootNode(v *volume) *node {
 	fs.NewNodeFS(r, &fs.Options{})
 	return r
 }
+func TestDirectoryMetadata(t *testing.T) {
+	v, s := setup(t, MiB)
+	r := rootNode(v)
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			d, e := r.Readdir(ctx)
+			if e != 0 {
+				t.Error(e)
+				return
+			}
+			d.Close()
+		}()
+	}
+	wg.Wait()
+	for _, name := range []string{"huge", "small"} {
+		if _, e := r.Lookup(ctx, name, &fuse.EntryOut{}); e != 0 {
+			t.Fatal(e)
+		}
+	}
+	if _, e := r.Lookup(ctx, "missing", &fuse.EntryOut{}); e != syscall.ENOENT {
+		t.Fatal(e)
+	}
+	if n := s.requests.Load(); n != 2 {
+		t.Fatalf("expected only two page requests, got %d", n)
+	}
+	if _, e := r.Mkdir(ctx, "dir", 0700, &fuse.EntryOut{}); e != 0 {
+		t.Fatal(e)
+	}
+	if _, ok := v.dirs.Load("root"); ok {
+		t.Fatal("stale listing after mkdir")
+	}
+	v.ttl = time.Millisecond
+	if _, err := v.list(ctx, "root", ""); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	s.stale.Store(true)
+	m, err := v.list(ctx, "root", "")
+	if err != nil || m["huge"].Version != "2" {
+		t.Fatal("expired listing not refreshed", err)
+	}
+}
+
 func TestLazy(t *testing.T) {
 	v, s := setup(t, 4*MiB)
 	r := rootNode(v)
@@ -241,6 +287,12 @@ func TestEvictAndRestart(t *testing.T) {
 	}
 	if _, e = c.read(ctx, v.api, sample, MiB, b); e != nil || s.ranges.Load() != 4 {
 		t.Fatal("persistent hit")
+	}
+	next := sample
+	next.Version = "2"
+	s.stale.Store(true)
+	if _, e := v.cache.read(ctx, v.api, next, MiB, b); e != nil || s.ranges.Load() != 5 {
+		t.Fatal("hot block reused across versions", e)
 	}
 	c, e = newCache(v.cache.dir, 0)
 	if e != nil || c.used != 0 {
@@ -341,6 +393,39 @@ func TestLogin(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func BenchmarkBlockReads(b *testing.B) {
+	v, s := setup(b, 4*MiB)
+	buf := make([]byte, 4096)
+	for _, n := range []int{1, 4} {
+		b.Run(fmt.Sprintf("warm-%d", n), func(b *testing.B) {
+			for i := range n {
+				if _, err := v.cache.read(ctx, v.api, sample, int64(i*MiB), buf); err != nil {
+					b.Fatal(err)
+				}
+			}
+			before := s.ranges.Load()
+			b.ReportAllocs()
+			for i := 0; b.Loop(); i++ {
+				off := int64(i%n*MiB + i%256*len(buf))
+				if _, err := v.cache.read(ctx, v.api, sample, off, buf); err != nil || buf[255] != 255 {
+					b.Fatal(err)
+				}
+			}
+			if s.ranges.Load() != before {
+				b.Fatal("warm read missed cache")
+			}
+		})
+	}
+	b.Run("cold", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 4; b.Loop(); i++ {
+			if _, err := v.cache.read(ctx, v.api, sample, int64(i*MiB), buf); err != nil || buf[255] != 255 {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
 func TestBench(t *testing.T) {
 	v, s := setup(t, 4*MiB)
 	b := make([]byte, MiB)
@@ -384,7 +469,6 @@ func TestDeniedOperations(t *testing.T) {
 	}
 }
 
-// Run only on a Linux host with an accessible /dev/fuse and fusermount.
 func TestKernelMount(t *testing.T) {
 	if os.Getenv("DRIVEPAIR_FUSE_TEST") != "1" {
 		t.Skip("set DRIVEPAIR_FUSE_TEST=1 on a FUSE host")

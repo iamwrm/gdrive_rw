@@ -1,5 +1,4 @@
 #!/bin/sh
-# Run from drivepair-go/. Only named source files cross SSH, never credentials.
 set -eu
 case ${1-} in
   '') live=0 ;;
@@ -79,7 +78,6 @@ timeout -k 10s 180s python3 bench/fs_cache.py "$root/pair.test" "$root/cache.jso
 timeout -k 10s 480s python3 bench/fs_auto.py "$root/pair.test" "$root/auto.json"
 timeout -k 10s 240s python3 bench/fs_tune.py "$root/pair.test" "$root/tune.json" --ablate
 if [ "$1" = 1 ]; then
-    # Cleanup belongs to the live runner. Do not kill it on a short benchmark deadline.
     timeout -k 90s 300s python3 bench/fs_live.py "$root/drivepair" "$auth" --create-disposable-drive-folder
 fi
 REMOTE

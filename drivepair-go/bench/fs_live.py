@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Opt-in live smoke test. All credentials and processes stay on the EC2 host."""
 import argparse
 from contextlib import contextmanager
 import hashlib

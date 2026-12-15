@@ -1,48 +1,69 @@
-# gdrive_rw
+# DrivePair
 
-DrivePair is an experimental Google Drive filesystem for Linux x86-64. Mount **My Drive** once and use ordinary paths with `cd`, `ls`, editors and shell tools. Directories load on demand; opening an uncached file downloads and verifies the whole file. Local changes are journaled and published in the background.
+DrivePair mounts Google Drive on Linux. `fs` lists directories on demand and downloads an entire file on first open, checking its size and MD5. You can work offline on cached files. Uploads run in the background.
 
-**Use a disposable account first.** This is a single-writer view, not multi-device synchronization. Remote changes do not refresh automatically. A successful save confirms local durability, not a completed upload. Removing a published file requests Google Drive Trash. Keep an independent backup.
+**Experimental. Use a disposable account and keep a backup.** Give each Drive path one writer. DrivePair does not continuously pull remote changes, and another client can race an upload.
 
-## Build
+| Command | What happens when you remove a published file? |
+| --- | --- |
+| `fs --my-drive` | Queues Drive Trash with no grace period. `rm -r` can trash a whole tree. |
+| [`fs --folder ID`](drivepair-go/README.md#exclusive-subfolder) | Hides the name locally and keeps the remote file. |
+| [`mount`](drivepair-go/README.md#online-mount) | Read-only by default. Writable mounts send the file to Trash immediately. |
+| [`v4 pin` or `workspace checkout`](drivepair-go/README.md#local-workspaces) | Keeps the remote file unless you opted into `--mirror`. |
 
-Use Go 1.24+ on Linux x86-64. Mounting requires FUSE 3, `fusermount3` and access to `/dev/fuse`.
+## Mount My Drive
+
+Use Go 1.24+, FUSE 3, `fusermount3` and access to `/dev/fuse`. Enable the Google Drive API in [Google Cloud](https://console.cloud.google.com/) and create a Desktop OAuth client. Store the downloaded JSON outside this repository.
+
+On Linux with a browser, start with a new `~/.drivepair` directory. For a headless server, use [SSH login](drivepair-go/README.md#ssh-login) instead.
 
 ```sh
 cd drivepair-go
-go mod verify
 go test ./...
 go build -o drivepair .
-```
-
-## Try the local-first mount
-
-Enable the Google Drive API and create a Desktop OAuth client in Google Cloud. Keep the downloaded JSON **outside the repository**. On a Linux machine with a browser, start with a new private state directory and write-enabled credentials. The login below refuses to overwrite an existing credential file.
-
-```sh
-mkdir -p -m 700 "$HOME/.drivepair"
-./drivepair login --allow-write --client /private/path/client.json --save-only "$HOME/.drivepair/auth.json"
-mkdir -m 700 "$HOME/DriveRW"
+mkdir -m 700 "$HOME/.drivepair" "$HOME/DriveRW"
+./drivepair login --client /private/path/client.json --allow-write --save-only "$HOME/.drivepair/auth.json"
 ./drivepair fs --my-drive --write-back "$HOME/DriveRW"
 ```
 
-Leave the mount process running. In a second terminal, from the same build directory:
+`--allow-write` requests full Drive access. `--save-only` refuses to overwrite credentials. Use an empty mountpoint outside `~/.drivepair`, not `~/Drive`.
+
+Leave the mount running. In another terminal, from `drivepair-go/`:
 
 ```sh
 ls "$HOME/DriveRW"
 ./drivepair fs --my-drive --status
-# Optional: replace Example with an existing folder you want available offline.
+```
+
+A successful `fsync` or writable close confirms **local storage, not upload**. The default upload delay is two seconds after the last edit. A published file or folder can move without a download, but cannot move over an existing name. Saving an unpublished temporary file over a published file keeps the destination's Drive ID.
+
+New scratch files such as `*.swp`, `*~` and [ignored names](drivepair-go/README.md#ignored-names) stay local. Existing remote files with those names are still visible and can be trashed. Google-native documents, shortcuts and duplicate names are not supported as ordinary files.
+
+## Offline files, refresh and history
+
+These commands apply only to `fs --my-drive`. Replace `Example` with an existing directory.
+
+```sh
 ./drivepair pin "$HOME/DriveRW/Example"
 ./drivepair unpin "$HOME/DriveRW/Example"
 ```
 
-Close writers, check for pending work and leave the mounted directory before running `fusermount3 -u "$HOME/DriveRW"`. Unmounting does not drain the queue. Credentials, cached files and the journal are **not encrypted**. Do not delete the state directory or change accounts to fix a pending upload.
+`pin` downloads a subtree and protects it from eviction. You cannot pin the mount root. If status shows `pin-incomplete`, fix any errors and run `pin` again. `unpin` allows eviction without deleting files. `--cache-mib` defaults to 2048 and covers only closed, clean, unpinned data. Leave extra space for pins, edits and temporary files.
 
-## Documentation
+```sh
+./drivepair refresh "$HOME/DriveRW"
+./drivepair history --failed --since 24h
+./drivepair history -n 0 -f
+```
 
-- [My Drive, offline pins and recovery](drivepair-go/AUTO.md)
-- [Performance measurements and ablation tests](drivepair-go/TUNING.md) — real kernel FUSE with a simulated Drive API
-- [Exclusive subfolder prototype](drivepair-go/FS.md) — different deletion semantics
-- [Native workspaces, desktop login and legacy mounts](drivepair-go/README.md)
+Close files and wait for zero pending changes before `refresh`. It checks known files by name and Drive ID, downloads changed cached or pinned copies, and updates metadata for uncached files. It does not import additions, moves, deletions or replacements with new IDs. A failed refresh can leave some files updated. Reopen files afterward.
 
-The repository contains source, tests and benchmark results, not prebuilt binaries. The local tests do not need a Google account. Live benchmark scripts are separate and can modify Drive.
+`history` reads a rotating local log, even while unmounted. It shows the last 50 matching attempts by default. Use `--push` or `--pull` to filter. Use `--status` for outstanding work.
+
+## Stop and recover
+
+Close writers, check `--status` for zero pending changes and verify important files on Drive. Leave the mount in every shell, then run `fusermount3 -u "$HOME/DriveRW"`. **Unmounting does not finish uploads.** Remount with the same account and state to resume.
+
+Credentials, history and file data are unencrypted. My Drive state in `~/.drivepair/fs-auto-v1/` is bound to the exact bytes of `auth.json`. Even reformatting that file changes the binding. On conflicts, copy unsent files out of the mount and compare both versions. On journal errors, stop and preserve the entire state directory, not just `index.json`. Do not reset state or replace credentials to clear the queue.
+
+See [other modes and installation](drivepair-go/README.md) and [tests and benchmarks](drivepair-go/bench/PERFORMANCE.md).

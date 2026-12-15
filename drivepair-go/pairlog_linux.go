@@ -17,8 +17,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// index.json points to exactly one WAL generation. The old single-file
-// format is accepted on input; old binaries reject the new envelope.
 type pairCheckpoint struct {
 	Format  int
 	Journal string
@@ -41,15 +39,13 @@ func newJournal(f *os.File, used int) *pairJournal {
 const (
 	pairPage     = 4096
 	pairCapacity = 1024 * pairPage
-	pairHeader   = 12 // physical offset + 1, JSON length, CRC32C
+	pairHeader   = 12
 )
 
-var pairZeros [pairCapacity]byte // read-only zero pages for extent initialization and tail checks
+var pairZeros [pairCapacity]byte
 var pairCRC = crc32.MakeTable(crc32.Castagnoli)
 var errPairJournal = errors.New("invalid fs journal; preserve state for recovery")
 
-// One operation is one redo record. Never serialize a parent's entire
-// Children map for a single name. A nil link value removes that name.
 type pairDelta struct {
 	Change *pairChange `json:",omitempty"`
 	Done   uint64      `json:",omitempty"`
@@ -91,7 +87,7 @@ func (d *pairDelta) apply(idx *pairIndex) error {
 	if d.Change != nil {
 		idx.enqueue(d.Change)
 	}
-	delete(idx.Nodes, d.Remove) // zero is never an inode
+	delete(idx.Nodes, d.Remove)
 	for _, e := range d.Nodes {
 		if e == nil {
 			return errPairJournal
@@ -123,27 +119,38 @@ func pairChecksum(header, data []byte) uint32 {
 	return crc32.Update(crc32.Checksum(header, pairCRC), pairCRC, data)
 }
 
-// Pages are never reused within a generation, including padding. A later
-// torn write cannot touch an acknowledged record. Never guess past a hole
-// or silently discard a damaged tail (it could contain dirty intent).
+func sealFrame(frame []byte, tag uint32) {
+	binary.LittleEndian.PutUint32(frame, tag)
+	binary.LittleEndian.PutUint32(frame[8:], pairChecksum(frame[:8], frame[pairHeader:]))
+}
+
 func replayPair(idx *pairIndex, journal string, b []byte) (int, error) {
 	if len(b) != pairCapacity || len(journal) >= pairPage || string(b[:len(journal)+1]) != journal+"\x00" {
 		return 0, errPairJournal
 	}
 	for off := pairPage; off < len(b); {
 		page := b[off:]
-		if binary.LittleEndian.Uint32(page) == 0 {
+		tag := binary.LittleEndian.Uint32(page)
+		if tag == 0 {
 			if !bytes.Equal(page, pairZeros[:len(page)]) {
 				return 0, errPairJournal
 			}
 			return off, nil
 		}
 		n := binary.LittleEndian.Uint32(page[4:])
-		if binary.LittleEndian.Uint32(page) != uint32(off+1) || n > uint32(len(page)-pairHeader) {
+		if n > uint32(len(page)-pairHeader) {
 			return 0, errPairJournal
 		}
 		frame := page[:pairFrameSize(int(n))]
-		if pairChecksum(frame[:8], frame[pairHeader:]) != binary.LittleEndian.Uint32(page[8:]) {
+		crc := binary.LittleEndian.Uint32(page[8:])
+		if tag == ^uint32(off+1) && len(frame) > pairPage {
+			tail := page[len(frame):]
+			if crc != pairChecksum(frame[:8], frame[pairHeader:pairPage]) || !bytes.Equal(tail, pairZeros[:len(tail)]) {
+				return 0, errPairJournal
+			}
+			return pairCapacity, nil
+		}
+		if tag != uint32(off+1) || crc != pairChecksum(frame[:8], frame[pairHeader:]) {
 			return 0, errPairJournal
 		}
 		var d pairDelta
@@ -166,7 +173,7 @@ func readPair(state, id string) (idx pairIndex, path string, used int, err error
 	}
 	switch {
 	case c.Format == 0 && c.Journal == "" && c.Index == nil:
-		c.Index = b // original single-file index
+		c.Index = b
 	case c.Format == 2 && strings.HasPrefix(c.Journal, "wal-") && filepath.Base(c.Journal) == c.Journal &&
 		c.CRC32C == pairChecksum([]byte(c.Journal), c.Index):
 		path = filepath.Join(state, c.Journal)
@@ -239,8 +246,6 @@ func (p *pairStore) load(ctx context.Context, id string, empty bool) error {
 		return err
 	}
 	p.log = newJournal(f, used)
-	// A complete record may have reached the page cache just before SIGKILL.
-	// Make it durable before relying on it (especially before blob deletion).
 	return errors.Join(f.Sync(), p.dir.Sync())
 }
 
@@ -254,11 +259,7 @@ func (p *pairStore) close() {
 	p.lock.Close()
 }
 
-// Materialize the extent, not just fallocate: fdatasync of an extending
-// write or an unwritten extent otherwise forces an ext4 journal commit.
 func (p *pairStore) checkpoint() error {
-	// Drain the old generation before switching. No more appends can
-	// reach it; a late waiter observes its completed barrier or failure.
 	if err := p.log.force(); err != nil {
 		return err
 	}
@@ -282,7 +283,6 @@ func (p *pairStore) checkpoint() error {
 		err = (&project{state: p.state}).checkpoint("index.json", c)
 	}
 	if err != nil {
-		// A failed directory sync leaves the winning generation uncertain.
 		f.Close()
 		return err
 	}
@@ -306,15 +306,21 @@ func (p *pairStore) appendDelta(d pairDelta) error {
 	size := pairFrameSize(len(data))
 	off := p.log.used
 	if size > pairCapacity-off {
-		// The in-memory index already contains the entire operation.
 		return p.checkpoint()
 	}
 	frame := make([]byte, size)
-	binary.LittleEndian.PutUint32(frame, uint32(off+1))
 	binary.LittleEndian.PutUint32(frame[4:], uint32(len(data)))
 	copy(frame[pairHeader:], data)
-	binary.LittleEndian.PutUint32(frame[8:], pairChecksum(frame[:8], frame[pairHeader:]))
-	if _, err = p.log.file.WriteAt(frame, int64(off)); err != nil {
+	commit := frame
+	if size > pairPage {
+		sealFrame(frame[:pairPage], ^uint32(off+1))
+		if _, err = p.log.file.WriteAt(frame, int64(off)); err != nil {
+			return err
+		}
+		commit = frame[:pairHeader]
+	}
+	sealFrame(frame, uint32(off+1))
+	if _, err = p.log.file.WriteAt(commit, int64(off)); err != nil {
 		return err
 	}
 	j := p.log
@@ -324,10 +330,8 @@ func (p *pairStore) appendDelta(d pairDelta) error {
 	return j.err
 }
 
-// A waiter needs only its own prefix. Capture the upper bound before
-// fdatasync: appends racing the syscall belong to the next batch.
 func (j *pairJournal) force() error {
-	if j == nil { // First checkpoint, no old log to drain.
+	if j == nil {
 		return nil
 	}
 	j.wait.L.Lock()
@@ -351,8 +355,6 @@ func (j *pairJournal) force() error {
 	return j.err
 }
 
-// Only at the end of a mutation: state is visible, but the reply must
-// wait for durability. Never drop writer across a write-ahead intent.
 func (p *pairStore) barrier(required bool) error {
 	if p.failure != nil || (!required && p.buffered) {
 		return p.failure
@@ -378,8 +380,19 @@ func (p *pairStore) record(durable bool, ds ...pairDelta) error {
 	if p.failure != nil || len(ds) == 0 {
 		return p.failure
 	}
-	// writer pins the namespace and immutable payloads. Hot readers
-	// can still update unexported open counts and access times.
+	for _, d := range ds {
+		delete(p.dirty, d.Remove)
+		for _, e := range d.Nodes {
+			if e.Dirty {
+				p.dirty[e.Ino] = p.Nodes[e.Ino]
+			} else {
+				delete(p.dirty, e.Ino)
+			}
+			if e.dir() || e.Cached && !e.Private && !e.Dirty {
+				p.trimmed = false
+			}
+		}
+	}
 	p.mu.Unlock()
 	fd := int(p.dir.Fd())
 	err := unix.Flock(fd, unix.LOCK_EX)
@@ -387,7 +400,7 @@ func (p *pairStore) record(durable bool, ds ...pairDelta) error {
 		for _, d := range ds {
 			err = p.appendDelta(d)
 			if err != nil || p.log.used == pairPage {
-				break // a checkpoint already includes the whole batch
+				break
 			}
 		}
 		if err == nil && durable {

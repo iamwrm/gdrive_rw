@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Explicit opt-in integration test using one newly created disposable Drive folder."""
 import argparse
 import hashlib
 import json
@@ -75,7 +74,7 @@ def main():
                 assert json.loads(queue.read_text())['notes.txt'].get('Attempts', 0) == 0
                 worker = subprocess.Popen(cmd + ['watch', name])
                 print('Restarted after SIGKILL with a persisted upload queue.', flush=True)
-            time.sleep(1.5)  # allow the first stable batch to start
+            time.sleep(1.5)
             result = subprocess.check_output([sys.executable, str(Path(__file__).with_name('worktree.py')), str(local)])
             print(result.decode(), flush=True)
             while time.monotonic() - start < 90:

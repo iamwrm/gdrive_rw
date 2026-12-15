@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -117,7 +118,6 @@ func TestDurableRetryAndReplay(t *testing.T) {
 	if err := q.run(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	// Simulate interruption between committing the index and pruning jobs.
 	if err := p.checkpoint("queue.json", map[string]task{"small": job}); err != nil {
 		t.Fatal(err)
 	}
@@ -148,5 +148,41 @@ func TestSnapshotThreshold(t *testing.T) {
 		if got != string(data) || s.requests.Load() != want {
 			t.Fatal(size, len(got), s.requests.Load())
 		}
+	}
+}
+
+func BenchmarkCleanScan(b *testing.B) {
+	for _, n := range []int{1000, 10000, 50000} {
+		b.Run(fmt.Sprintf("files_%d", n), func(b *testing.B) {
+			b.StopTimer()
+			p := &project{dir: b.TempDir(), index: make(map[string]record)}
+			for i := range n {
+				dir := filepath.Join(p.dir, fmt.Sprintf("src%d", i/100))
+				if i%100 == 0 {
+					if err := os.Mkdir(dir, 0700); err != nil {
+						b.Fatal(err)
+					}
+				}
+				if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("unit%d.py", i)), nil, 0600); err != nil {
+					b.Fatal(err)
+				}
+			}
+			prev, err := p.scan()
+			if err != nil {
+				b.Fatal(err)
+			}
+			for name, s := range prev {
+				p.index[name] = record{Local: s}
+			}
+			q := &uploadQueue{p: p, jobs: make(map[string]task)}
+			b.ReportAllocs()
+			b.ResetTimer()
+			b.StartTimer()
+			for range b.N {
+				if err := q.reconcile(nil); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

@@ -80,7 +80,6 @@ func TestPairInlineAndSpill(t *testing.T) {
 	if got := pairRead(t, b, 9); !bytes.Equal(got, []byte{0, 0, 'a', 'b', 'c'}) {
 		t.Fatal(got)
 	}
-	// Pin a snapshot, then cross the size limit with both handles open.
 	j := p.nextJob(time.Now())
 	pairPut(t, a, []byte("z"), pairInlineLimit)
 	if string(j.inline) != "\x00\x00abc" || p.current(j) || p.inline != 0 || a.e.Inline != nil {
@@ -196,7 +195,6 @@ func TestPairJournalRotation(t *testing.T) {
 		t.Fatal("rotation lost data")
 	}
 
-	// Fail after preparing a new log but before replacing the pointer.
 	if err := os.Mkdir(filepath.Join(q.state, "index.json.tmp"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -208,6 +206,43 @@ func TestPairJournalRotation(t *testing.T) {
 	r := pairRestart(t, q)
 	if !bytes.Equal(r.Nodes[e.Ino].Inline, b) {
 		t.Fatal("selected orphan WAL")
+	}
+}
+
+func TestPairInterruptedFrame(t *testing.T) {
+	p, _ := pairFixture(t, 0)
+	h := pairCreate(t, p, "doc2")
+	pairPut(t, h, []byte("synced"), 0)
+	if h.Fsync(t.Context(), 0) != 0 {
+		t.Fatal("fsync")
+	}
+	off := p.log.used
+	pairPut(t, h, bytes.Repeat([]byte("z"), 8192), 0)
+	h.Release(t.Context())
+	path := p.log.file.Name()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealFrame(b[off:off+pairPage], ^uint32(off+1))
+	clear(b[off+2*pairPage:])
+	if err := os.WriteFile(path, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	q := pairRestart(t, p)
+	if string(q.Nodes[h.e.Ino].Inline) != "synced" {
+		t.Fatal("lost previous commit")
+	}
+	pairCreate(t, q, "next").Release(t.Context())
+	if q.log.file.Name() == path || pairRestart(t, q).Nodes[1].Children["next"] == nil {
+		t.Fatal("reused interrupted log")
+	}
+	for _, i := range []int{off + pairHeader, len(b) - 1} {
+		b[i] ^= 1
+		if _, err := replayPair(&pairIndex{Nodes: map[uint64]*pairEntry{1: {Ino: 1, Mode: syscall.S_IFDIR}}}, filepath.Base(path), b); err == nil {
+			t.Fatal("accepted damaged prefix or trailing data")
+		}
+		b[i] ^= 1
 	}
 }
 
@@ -281,7 +316,7 @@ func TestPairStickyWriteFailure(t *testing.T) {
 	if err := p.list(ctx, p.Nodes[1]); err != nil {
 		t.Fatal(err)
 	}
-	p.inline = pairInlineBudget // exercise external write-ahead intent
+	p.inline = pairInlineBudget
 	e := p.Nodes[p.Nodes[1].Children["doc"].Ino]
 	if err := p.ensure(ctx, e, false); err != nil {
 		t.Fatal(err)
@@ -332,8 +367,6 @@ func TestPairLegacyUpgrade(t *testing.T) {
 	}
 }
 
-// A large discovered directory must not turn a single-name operation into
-// a rewrite of all its siblings. Size excludes eventual WAL rollover.
 func TestPairDeltaSizeIndependentOfSiblings(t *testing.T) {
 	p, _ := pairFixture(t, 0)
 	p.begin()
@@ -375,7 +408,8 @@ func TestPairInlinePressureAndEviction(t *testing.T) {
 		t.Fatal("replace")
 	}
 	p.begin()
-	h.e.Dirty = false // model matching Drive ack
+	p.trim()
+	h.e.Dirty = false
 	if err := p.commit(edits(h.e)); err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +429,7 @@ func TestPairInlinePressureAndEviction(t *testing.T) {
 		t.Fatal("redownload")
 	}
 	w := pairCreate(t, q, ".draft.swp")
-	q.inline = pairInlineBudget // model a full inline tier
+	q.inline = pairInlineBudget
 	pairPut(t, w, []byte("x"), 0)
 	if w.Flush(ctx) != 0 || w.e.Inline != nil || q.inline != pairInlineBudget {
 		t.Fatal("failed to spill under pressure")
@@ -423,7 +457,7 @@ func TestPairBufferedBarriers(t *testing.T) {
 	if root.Fsync(ctx, nil, 0) != 0 || p.log.used != p.log.durable {
 		t.Fatal("directory sync did not cover rename")
 	}
-	h.e.Dirty = false // model a clean acknowledged generation
+	h.e.Dirty = false
 	pairPut(t, h, []byte("two"), 0)
 	if p.log.used != p.log.durable || !h.e.Dirty {
 		t.Fatal("first dirty intent was deferred")
@@ -484,7 +518,6 @@ func TestPairReadDuringCommit(t *testing.T) {
 		t.Fatal("flush")
 	}
 	defer h.Release(t.Context())
-	// Stall commits at the status-reader lock, not at the Drive API.
 	dir, err := os.Open(p.state)
 	if err != nil {
 		t.Fatal(err)

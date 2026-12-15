@@ -45,6 +45,39 @@ func TestBatchRestart(t *testing.T) {
 	}
 }
 
+func TestMoveBatch(t *testing.T) {
+	for _, dest := range []string{"doc", "independent"} {
+		t.Run(dest, func(t *testing.T) {
+			ctx := t.Context()
+			p, s := autoFixture(t)
+			root := &pairNode{p: p, e: p.Nodes[1]}
+			if root.Rename(ctx, "doc", root, "first", 0) != 0 || root.Rename(ctx, "test_md.swp", root, dest, 0) != 0 ||
+				root.Rename(ctx, "dir", root, "folder", 0) != 0 {
+				t.Fatal("schedule")
+			}
+			width := 2
+			if dest == "doc" {
+				width = 1
+			}
+			if len(p.changeBatch(time.Now())) != width || !p.publishOne(ctx) || len(p.Changes) != 3-width {
+				t.Fatal("move dependency or directory isolation")
+			}
+			q := pairRestart(t, p)
+			for i := width; i < 3; i++ {
+				if !q.publishOne(ctx) {
+					t.Fatal("stalled move")
+				}
+			}
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if len(q.Changes) != 0 || s.patches != 3 || s.objects["other"].Name != "first" ||
+				s.objects["file"].Name != dest || s.objects["dir"].Name != "folder" {
+				t.Fatal("incorrect move replay")
+			}
+		})
+	}
+}
+
 func TestDelayedHead(t *testing.T) {
 	p, _ := autoFixture(t)
 	ctx := t.Context()
@@ -72,7 +105,6 @@ func TestUnforcedIntentCannotReachDrive(t *testing.T) {
 	if root.Unlink(ctx, "doc") != 0 {
 		t.Fatal("unlink")
 	}
-	// Model the interval between appending and forcing an unlink.
 	p.log.durable -= pairPage
 	p.log.file.Close()
 	if p.publishOne(ctx) || p.failure == nil {
@@ -121,12 +153,10 @@ func TestInlineFirstWriteBarrier(t *testing.T) {
 	}
 }
 
-// Measure local selection separately from WAL and HTTP latency. Setup replays
-// the same pending operations as an offline wildcard removal.
 func BenchmarkTrashBatch(b *testing.B) {
 	for _, n := range []int{10, 1000, 10000} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {
-			p := &pairStore{trashWidth: 4, pairIndex: pairIndex{Next: 2}}
+			p := &pairStore{changeWidth: 4, pairIndex: pairIndex{Next: 2}}
 			for i := range n {
 				p.schedule(&pairDelta{}, item{ID: fmt.Sprint(i)}, 0, "")
 			}
@@ -135,6 +165,70 @@ func BenchmarkTrashBatch(b *testing.B) {
 			for b.Loop() {
 				if len(p.changeBatch(now)) != 4 {
 					b.Fatal("wrong batch size")
+				}
+			}
+		})
+	}
+}
+
+func TestPairPendingAfterReplay(t *testing.T) {
+	ctx := t.Context()
+	p, _ := pairFixture(t, time.Minute)
+	a := pairCreate(t, p, "a")
+	a.Release(ctx)
+	p.delay = time.Hour
+	b := pairCreate(t, p, "b")
+	b.Release(ctx)
+	q := pairRestart(t, p)
+	first, last := q.Nodes[a.e.Ino], q.Nodes[b.e.Ino]
+	if q.nextJob(first.Due.Add(-time.Nanosecond)) != nil {
+		t.Fatal("ignored deadline")
+	}
+	if j := q.nextJob(last.Due); j == nil || j.e != first {
+		t.Fatal("lost oldest pending write")
+	}
+	root := &pairNode{p: q, e: q.Nodes[1]}
+	if code := root.Rename(ctx, "a", root, ".a.swp", 0); code != 0 {
+		t.Fatal(code)
+	}
+	if j := q.nextJob(last.Due); j == nil || j.e != last || len(q.dirty) != 1 {
+		t.Fatal("private rename or deadline handling")
+	}
+	if root.Unlink(ctx, "b") != 0 || q.nextJob(last.Due) != nil {
+		t.Fatal("unlinked write still pending")
+	}
+}
+
+func BenchmarkPairPublisher(b *testing.B) {
+	for _, pending := range []int{0, 16} {
+		b.Run(fmt.Sprint("pending=", pending), func(b *testing.B) {
+			root := &pairEntry{Ino: 1, Mode: syscall.S_IFDIR, Listed: true}
+			p := &pairStore{budget: 2048 * MiB, changeWidth: 4, pairIndex: pairIndex{
+				Folder: "test-folder", Next: 2, Nodes: map[uint64]*pairEntry{1: root},
+			}}
+			due := time.Now().Add(time.Hour)
+			for i := range 100000 {
+				e := p.insert(root, fmt.Sprint(i), syscall.S_IFREG)
+				p.slot(e).Base = item{ID: e.Name, Size: 64}
+				if i < 1000 {
+					e.Inline, e.Cached = make([]byte, 64), true
+				}
+				if i < pending {
+					e.Dirty, e.Due = true, due
+				}
+			}
+			if err := p.validate(); err != nil {
+				b.Fatal(err)
+			}
+			ctx := b.Context()
+			p.trim()
+			b.ReportAllocs()
+			for b.Loop() {
+				p.begin()
+				p.trim()
+				p.end()
+				if p.publishOne(ctx) {
+					b.Fatal("unexpected work")
 				}
 			}
 		})

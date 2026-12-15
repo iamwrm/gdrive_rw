@@ -20,6 +20,15 @@ type block struct {
 	path string
 	size int64
 }
+type blockKey struct {
+	id, version string
+	start, end  int64
+}
+type hotBlock struct {
+	key  blockKey
+	el   *list.Element
+	data []byte
+}
 type flight struct {
 	done chan struct{}
 	data []byte
@@ -34,38 +43,47 @@ type cache struct {
 	active        map[string]*flight
 	workers       chan struct{}
 	persistAccess bool
+	hot           [4]hotBlock
 }
 
 func newCache(dir string, limit int64) (*cache, error) {
-	if e := os.MkdirAll(dir, 0700); e != nil {
-		return nil, e
+	c := &cache{dir: dir, limit: limit}
+	return c, c.load()
+}
+
+func (c *cache) load() error {
+	if err := os.MkdirAll(c.dir, 0700); err != nil {
+		return err
 	}
-	c := &cache{dir: dir, limit: limit, index: map[string]*list.Element{}, active: map[string]*flight{}, workers: make(chan struct{}, 4)}
-	entries, e := os.ReadDir(dir)
-	if e != nil {
-		return nil, e
+	entries, err := os.ReadDir(c.dir)
+	if err != nil {
+		return err
 	}
 	var old []os.FileInfo
 	for _, p := range entries {
-		if filepath.Ext(p.Name()) == ".tmp" {
-			os.Remove(filepath.Join(dir, p.Name()))
-			continue
+		switch filepath.Ext(p.Name()) {
+		case ".tmp":
+			os.Remove(filepath.Join(c.dir, p.Name()))
+		case ".blk":
+			st, err := p.Info()
+			if err != nil {
+				return err
+			}
+			if st.Mode().IsRegular() {
+				old = append(old, st)
+			}
 		}
-		if filepath.Ext(p.Name()) != ".blk" || !p.Type().IsRegular() {
-			continue
-		}
-		st, e := p.Info()
-		if e != nil {
-			return nil, e
-		}
-		old = append(old, st)
 	}
 	sort.Slice(old, func(i, j int) bool { return old[i].ModTime().Before(old[j].ModTime()) })
+	c.index = make(map[string]*list.Element, len(old))
+	c.active = make(map[string]*flight)
+	c.workers = make(chan struct{}, 4)
 	for _, st := range old {
-		c.add(filepath.Join(dir, st.Name()), st.Size())
+		c.add(filepath.Join(c.dir, st.Name()), st.Size())
 	}
-	return c, c.trim(0)
+	return c.trim(0)
 }
+
 func (c *cache) add(path string, n int64) {
 	c.index[path] = c.lru.PushBack(block{path, n})
 	c.used += n
@@ -74,6 +92,11 @@ func (c *cache) drop(el *list.Element) error {
 	b := el.Value.(block)
 	if e := os.Remove(b.path); e != nil && !os.IsNotExist(e) {
 		return e
+	}
+	for i, h := range c.hot {
+		if h.el == el {
+			c.hot[i] = hotBlock{}
+		}
 	}
 	c.lru.Remove(el)
 	delete(c.index, b.path)
@@ -88,69 +111,101 @@ func (c *cache) trim(n int64) error {
 	}
 	return nil
 }
-func (c *cache) part(ctx context.Context, d *drive, f item, start, end, pos int64, dst []byte) error {
-	path := filepath.Join(c.dir, fmt.Sprintf("%x.blk", sha256.Sum256([]byte(fmt.Sprintf("%s:%s:%d:%d", f.ID, f.Version, start, end)))))
-	c.mu.Lock()
-	if el := c.index[path]; el != nil {
-		file, e := os.Open(path)
-		if e == nil {
-			c.lru.MoveToBack(el)
-			if c.persistAccess {
-				now := time.Now()
-				_ = os.Chtimes(el.Value.(block).path, now, now)
-			}
-			c.mu.Unlock()
-			defer file.Close()
-			_, e = file.ReadAt(dst, pos)
-			return e
+func (c *cache) open(path string) (*os.File, error) {
+	if c.index == nil {
+		if st, err := os.Lstat(path); err == nil && st.Mode().IsRegular() {
+			return os.Open(path)
 		}
-		if e = c.drop(el); e != nil {
+		return nil, c.load()
+	}
+	el := c.index[path]
+	if el == nil {
+		return nil, nil
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, c.drop(el)
+	}
+	c.lru.MoveToBack(el)
+	return file, nil
+}
+
+func (c *cache) store(path string, key blockKey, data []byte) {
+	size := int64(len(data))
+	if size > c.limit || c.trim(size) != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if os.WriteFile(tmp, data, 0600) != nil || os.Rename(tmp, path) != nil {
+		os.Remove(tmp)
+		return
+	}
+	c.add(path, size)
+	if !c.persistAccess {
+		copy(c.hot[1:], c.hot[:])
+		c.hot[0] = hotBlock{key, c.lru.Back(), data}
+	}
+}
+
+func (c *cache) part(ctx context.Context, d *drive, f item, start, end, pos int64, dst []byte) error {
+	key := blockKey{f.ID, f.Version, start, end}
+	c.mu.Lock()
+	for _, h := range c.hot {
+		if h.el != nil && h.key == key {
+			c.lru.MoveToBack(h.el)
 			c.mu.Unlock()
-			return e
+			copy(dst, h.data[pos:])
+			return nil
 		}
 	}
-	if a := c.active[path]; a != nil {
+	name := fmt.Sprintf("%s:%s:%d:%d", f.ID, f.Version, start, end)
+	path := filepath.Join(c.dir, fmt.Sprintf("%x.blk", sha256.Sum256([]byte(name))))
+	if file, err := c.open(path); file != nil || err != nil {
+		c.mu.Unlock()
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		if c.persistAccess {
+			now := time.Now()
+			_ = os.Chtimes(path, now, now)
+		}
+		_, err = file.ReadAt(dst, pos)
+		return err
+	}
+	a := c.active[path]
+	if a == nil {
+		a = &flight{done: make(chan struct{})}
+		c.active[path] = a
+		c.mu.Unlock()
+		select {
+		case c.workers <- struct{}{}:
+			a.data, a.err = d.chunk(ctx, f, start, end)
+			<-c.workers
+		case <-ctx.Done():
+			a.err = ctx.Err()
+		}
+		c.mu.Lock()
+		delete(c.active, path)
+		if a.err == nil {
+			c.store(path, key, a.data)
+		}
+		close(a.done)
+		c.mu.Unlock()
+	} else {
 		c.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-a.done:
 		}
-		if a.err == nil {
-			copy(dst, a.data[pos:])
-		}
-		return a.err
 	}
-	a := &flight{done: make(chan struct{})}
-	c.active[path] = a
-	c.mu.Unlock()
-	select {
-	case c.workers <- struct{}{}:
-		a.data, a.err = d.chunk(ctx, f, start, end)
-		<-c.workers
-	case <-ctx.Done():
-		a.err = ctx.Err()
+	if a.err == nil {
+		copy(dst, a.data[pos:])
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	defer close(a.done)
-	delete(c.active, path)
-	if a.err != nil {
-		return a.err
-	}
-	if end-start <= c.limit {
-		tmp := path + ".tmp"
-		if e := c.trim(end - start); e == nil {
-			if os.WriteFile(tmp, a.data, 0600) == nil && os.Rename(tmp, path) == nil {
-				c.add(path, end-start)
-			} else {
-				os.Remove(tmp)
-			}
-		}
-	}
-	copy(dst, a.data[pos:])
-	return nil
+	return a.err
 }
+
 func (c *cache) read(ctx context.Context, d *drive, f item, off int64, dst []byte) (int, error) {
 	if off < 0 {
 		return 0, syscall.EINVAL
@@ -170,4 +225,26 @@ func (c *cache) read(ctx context.Context, d *drive, f item, off int64, dst []byt
 		n += take
 	}
 	return n, nil
+}
+
+func (c *cache) writeRange(ctx context.Context, d *drive, f item, off, end int64, out io.Writer) error {
+	buf := make([]byte, min(MiB, end-off))
+	for off < end {
+		n, err := c.read(ctx, d, f, off, buf[:min(end-off, MiB-off%MiB)])
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return io.ErrUnexpectedEOF
+		}
+		written, err := out.Write(buf[:n])
+		if err != nil {
+			return err
+		}
+		if written != n {
+			return io.ErrShortWrite
+		}
+		off += int64(n)
+	}
+	return nil
 }

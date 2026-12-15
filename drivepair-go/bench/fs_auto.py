@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Linux FUSE, private homes and loopback Drive only. No Google credentials."""
 import argparse
 from collections import Counter
 from contextlib import contextmanager
@@ -15,8 +14,6 @@ from urllib.parse import parse_qs, urlsplit
 from fs import API, ROOT, Mock, loopback, mounted, wait
 
 
-# https://developers.google.com/workspace/drive/api/guides/quotas
-# Model the single-user bucket, not project-wide traffic from other clients.
 UNITS = dict(get=5, list=100, media=200, update=50, create=50, put=0)
 WEIGHT = dict(get=.75, list=1.2, media=1, update=1.3, create=1.3, put=1)
 
@@ -50,8 +47,6 @@ class Model(Mock):
                 self.throttled += 1
             else:
                 self.tokens -= UNITS[kind]
-        # Service time can overlap across requests. Only the server's
-        # state transition, not simulated network delay, holds the lock.
         if self.scale:
             time.sleep(self.scale * WEIGHT[kind])
 
@@ -96,7 +91,7 @@ def fixture(binary, variant):
     with tempfile.TemporaryDirectory(dir=Path.home(), prefix='pair-kernel-') as name, loopback(Model) as mock:
         home = Path(name)
         (home / '.drivepair').mkdir(mode=0o700)
-        (home / '.drivepair/auth.json').write_text('{}')  # inert key for offline --status only
+        (home / '.drivepair/auth.json').write_text('{}')
         yield opts, home, mock
 
 
@@ -340,8 +335,6 @@ def verify(binary):
         assert 'CONFLICT' in log and '"conflict"' in log and ' OK ' not in log
         out['conflict_pending'] = True
 
-    # A failed pin may have requests in flight but must not start the
-    # next batch or report a complete offline copy.
     with fixture(binary, 'auto') as (opts, home, m), mounted(opts, home, m) as (root, _):
         m.put('pages', 'pages', ROOT, None)
         for i in range(35):
@@ -359,6 +352,33 @@ def verify(binary):
         assert all((pages / str(i)).read_bytes() == b'cached page' for i in range(35))
         assert before == m.requests
         out['pin_quota_resume'] = dict(files=35, rate_limits=m.throttled)
+
+    with fixture(binary, 'auto') as (opts, home, m):
+        with mounted(opts, home, m) as (root, proc):
+            assert 'doc' in os.listdir(root)
+            files = [root / f'upload-{i}' for i in range(4)]
+            for path in files:
+                path.write_bytes(b'original')
+            proc.kill()
+            proc.wait(timeout=5)
+        time.sleep(2)
+        m.gate.clear()
+        with mounted(opts, home, m) as (root, proc):
+            expected = Counter([(ROOT, None)] + [(ROOT, p.name) for p in files])
+            wait(lambda: m.started.is_set() and m.lookups == expected, 8)
+            files[0].write_bytes(b'new generation')
+            m.lose_ack = True
+            m.gate.set()
+            wait(lambda: m.calls['commits'] == 4, 5)
+            proc.kill()
+            proc.wait(timeout=5)
+        with mounted(opts, home, m):
+            drained(opts, home)
+            for path in files:
+                uid, = [uid for uid, obj in m.objects.items() if obj['name'] == path.name]
+                assert m.content[uid] == (b'new generation' if path == files[0] else b'original')
+            assert m.calls['commits'] == 5 and not m.requests['media']
+            out['upload_batch'] = 'four in flight, overwrite, lost ack and SIGKILL without duplicate creates'
 
     for code in [429, 403]:
         with fixture(binary, 'auto') as (opts, home, m), mounted(opts, home, m) as (root, _):
@@ -384,8 +404,6 @@ def compare(args):
                   calibration_calls=trace['calls'], weights=WEIGHT, quota_units=UNITS, user_units_per_min=325000)
     for profile, delay in [('loopback', 0), ('regional', .1), ('reported', scale)]:
         if profile == 'reported':
-            # The real legacy TTL may expire mid-command. Use one delayed
-            # pilot to fit that effect, then measure both binaries afresh.
             pilot = sample(args.binary, 'legacy', args.files, scale)
             output['pilot'] = pilot
             delay *= args.target_s * 1000 / pilot['rm']['foreground_ms']

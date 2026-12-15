@@ -43,7 +43,6 @@ func TestAutoReplay(t *testing.T) {
 	if code := root.Rename(ctx, "first", root, "second", 0); code != 0 {
 		t.Fatal(code)
 	}
-	// A checkpoint inside the sequence must preserve every action.
 	p.log.used = pairCapacity
 	if code := root.Unlink(ctx, "second"); code != 0 {
 		t.Fatal(code)
@@ -77,17 +76,17 @@ func TestAutoInFlightAndConflict(t *testing.T) {
 	if code := root.Rename(ctx, "doc", root, "new", 0); code != 0 {
 		t.Fatal(code)
 	}
-	job := p.changeBatch(time.Now())[0]
-	ack, err := p.api.syncChange(ctx, job.change, job.parent)
-	if err != nil {
-		t.Fatal(err)
+	jobs := p.changeBatch(time.Now())
+	p.api.syncChanges(ctx, jobs)
+	job := jobs[0]
+	if job.err != nil {
+		t.Fatal(job.err)
 	}
-	// Local rm overtakes a move while its acknowledgement is outstanding.
 	if code := root.Unlink(ctx, "new"); code != 0 {
 		t.Fatal(code)
 	}
 	p.begin()
-	p.commit(p.finishChange(job.change, ack, nil))
+	p.commit(p.finishChange(job.change, job.ack, nil))
 	p.end()
 	if !p.publishOne(ctx) || len(p.Changes) != 0 {
 		t.Fatal("lost follow-up trash")

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/md5"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,14 +16,13 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Directories use a zero stamp. Only explicit mirror checkouts propagate removals.
 func (p *project) scan() (map[string]stamp, error) { return p.scanWatching(nil) }
 
 func (p *project) scanWatching(w *notifier) (map[string]stamp, error) {
 	current := make(map[string]stamp)
 	err := filepath.WalkDir(p.dir, func(path string, entry fs.DirEntry, err error) error {
 		if path != p.dir && errors.Is(err, fs.ErrNotExist) {
-			return nil // build or editor temporary disappeared during the scan
+			return nil
 		}
 		if err != nil {
 			return err
@@ -107,19 +105,13 @@ type change struct {
 	local        stamp
 }
 
-type result struct {
-	path string
-	rec  record
-	err  error
-}
-
 func (p *project) uploadBatch(ctx context.Context, batch []change, done func(string, error)) error {
 	root, err := os.OpenRoot(p.dir)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	var uploads []change
+	jobs := make(chan change, len(batch))
 	for _, c := range batch {
 		if c.old.ID != "" && c.old.dir() != (c.local == (stamp{})) {
 			done(c.path, errors.New("changed file type"))
@@ -135,42 +127,25 @@ func (p *project) uploadBatch(ctx context.Context, batch []change, done func(str
 			done(c.path, err)
 		} else {
 			c.parent = parent
-			uploads = append(uploads, c)
+			jobs <- c
 		}
-	}
-	jobs := make(chan change, len(uploads))
-	for _, c := range uploads {
-		jobs <- c
 	}
 	close(jobs)
-	results := make(chan result)
-	var wg sync.WaitGroup
-	for range min(4, len(uploads)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for c := range jobs {
-				if ctx.Err() != nil {
-					return
-				}
-				f, err := p.send(ctx, root, c)
-				results <- result{c.path, record{Remote: f, Local: c.local}, err}
-			}
-		}()
-	}
-	go func() { wg.Wait(); close(results) }()
-	for r := range results {
-		if r.err == nil {
-			p.index[r.path] = r.rec
+	var mu sync.Mutex
+	transferFiles(ctx, jobs, func(c change) {
+		f, err := p.send(ctx, root, c)
+		mu.Lock()
+		defer mu.Unlock()
+		if err == nil {
+			p.index[c.path] = record{Remote: f, Local: c.local}
 		}
-		done(r.path, r.err)
-	}
+		done(c.path, err)
+	})
 	if p.mirror() {
 		for path, r := range p.index {
 			if r.Key != "" {
 				continue
 			}
-			// An atomic replacement during upload must not attach the wrong local identity.
 			fi, e := os.Lstat(filepath.Join(p.dir, path))
 			if e == nil && (r.Remote.dir() && fi.IsDir() || fi.Mode().IsRegular() && signature(fi) == r.Local) {
 				r.Key, _ = objectKey(filepath.Join(p.dir, path))
@@ -179,8 +154,6 @@ func (p *project) uploadBatch(ctx context.Context, batch []change, done func(str
 		}
 	}
 	if err = p.save(); err != nil {
-		// Do not treat an in-memory acknowledgement as durable. Stop the
-		// worker so systemd reloads the last committed index on restart.
 		return fmt.Errorf("%w: %w", errCheckpoint, err)
 	}
 	return ctx.Err()
@@ -204,8 +177,7 @@ func (p *project) folder(ctx context.Context, path string) (string, error) {
 	}
 	f, ok := m[name]
 	if !ok {
-		body, _ := json.Marshal(map[string]any{"name": name, "parents": []string{parent}, "mimeType": folder})
-		err = p.api.request(ctx, "POST", files+"?fields="+fields, bytes.NewReader(body), map[string]string{"Content-Type": "application/json"}, decode(&f))
+		f, err = p.api.mkdir(ctx, parent, name, "")
 		if err != nil {
 			return "", err
 		}
@@ -215,6 +187,41 @@ func (p *project) folder(ctx context.Context, path string) (string, error) {
 	}
 	p.index[path] = record{Remote: f}
 	return f.ID, nil
+}
+
+func snapshot(dir string, src *os.File, size int64, inline []byte) (io.Reader, string, error) {
+	if size <= MiB {
+		if src != nil {
+			inline = make([]byte, size)
+			if _, err := io.ReadFull(src, inline); err != nil {
+				return nil, "", err
+			}
+		}
+		return bytes.NewReader(inline), fmt.Sprintf("%x", md5.Sum(inline)), nil
+	}
+	tmp, err := os.CreateTemp(dir, "snapshot-")
+	if err != nil {
+		return nil, "", err
+	}
+	h := md5.New()
+	if err = os.Remove(tmp.Name()); err == nil {
+		if unix.IoctlFileClone(int(tmp.Fd()), int(src.Fd())) == nil {
+			var n int64
+			if n, err = io.Copy(h, tmp); err == nil && n != size {
+				err = syscall.EAGAIN
+			}
+		} else {
+			_, err = io.CopyN(io.MultiWriter(tmp, h), src, size)
+		}
+	}
+	if err == nil {
+		_, err = tmp.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		tmp.Close()
+		return nil, "", err
+	}
+	return tmp, fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
 func (p *project) send(ctx context.Context, root *os.Root, c change) (item, error) {
@@ -237,41 +244,12 @@ func (p *project) send(ctx context.Context, root *os.Root, c change) (item, erro
 	if !fi.Mode().IsRegular() || signature(fi) != c.local {
 		return item{}, syscall.EAGAIN
 	}
-	const multipartLimit = 1 << 20
-	small := c.local.Size <= multipartLimit
-	var body io.Reader
-	var sum string
-	if small {
-		data := make([]byte, c.local.Size)
-		if _, err = io.ReadFull(src, data); err != nil {
-			return item{}, err
-		}
-		sum = fmt.Sprintf("%x", md5.Sum(data))
-		body = bytes.NewReader(data)
-	} else {
-		tmp, err := os.CreateTemp(p.state, "snapshot-")
-		if err != nil {
-			return item{}, err
-		}
+	body, sum, err := snapshot(p.state, src, c.local.Size, nil)
+	if err != nil {
+		return item{}, err
+	}
+	if tmp, ok := body.(*os.File); ok {
 		defer tmp.Close()
-		if err = os.Remove(tmp.Name()); err != nil {
-			return item{}, err
-		}
-		// CoW where supported; ext4 falls back to one copy+hash pass.
-		h := md5.New()
-		if unix.IoctlFileClone(int(tmp.Fd()), int(src.Fd())) == nil {
-			_, err = io.Copy(h, tmp)
-		} else {
-			_, err = io.CopyN(io.MultiWriter(tmp, h), src, c.local.Size)
-		}
-		if err != nil {
-			return item{}, err
-		}
-		if _, err = tmp.Seek(0, io.SeekStart); err != nil {
-			return item{}, err
-		}
-		sum = fmt.Sprintf("%x", h.Sum(nil))
-		body = tmp
 	}
 	if !stable() {
 		return item{}, syscall.EAGAIN
@@ -280,9 +258,8 @@ func (p *project) send(ctx context.Context, root *os.Root, c change) (item, erro
 		return c.old, nil
 	}
 	c.old.Name = filepath.Base(c.path)
-	f, err := p.api.uploadSnapshot(ctx, c.old, c.parent, body, c.local.Size, sum, small)
+	f, err := p.api.uploadReserved(ctx, c.old, c.parent, body, c.local.Size, sum, c.local.Size <= MiB, "")
 	if errors.Is(err, syscall.EEXIST) || errors.Is(err, syscall.ESTALE) {
-		// A crash after upload but before saving the index is idempotent.
 		m, e := p.api.list(ctx, c.parent, c.old.Name)
 		if e != nil {
 			return item{}, e

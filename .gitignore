@@ -1,4 +1,3 @@
-# Per-machine state and original private configuration
 /.local-only/
 .drivepair/
 **/local_private*.go
@@ -15,7 +14,6 @@ client*.json
 *secret*.json
 *.log
 
-# Local releases and test output
 /drivepair-go/bin/
 /drivepair-go/drivepair
 /drivepair-go/SHA256SUMS

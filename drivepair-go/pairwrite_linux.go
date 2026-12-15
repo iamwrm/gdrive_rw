@@ -1,27 +1,25 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"context"
-	"crypto/md5"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"sync"
 	"syscall"
 	"time"
 )
 
-// One publisher orders writes to each pathname even through replacement.
-// All API arguments are immutable copies, never live metadata pointers.
 type pairJob struct {
 	e              *pairEntry
 	slot           *pairSlot
 	directory      *pairEntry
 	generation     uint64
 	name, parent   string
+	path           string
 	dir            bool
 	ancestors      []item
 	base           item
@@ -29,17 +27,28 @@ type pairJob struct {
 	size           int64
 	src            *os.File
 	inline         []byte
+	body           io.Reader
+	sum            string
+	ack            item
+	err            error
 }
 
-func (p *pairStore) nextJob(now time.Time) *pairJob {
+func (p *pairStore) nextJob(now time.Time, batch ...*pairJob) *pairJob {
 	var best *pairEntry
-	for _, e := range p.Nodes {
+pending:
+	for _, e := range p.dirty {
 		if !e.Dirty || e.Private || now.Before(e.Due) || (best != nil && !e.Due.Before(best.Due)) {
 			continue
 		}
-		if p.folderID(p.Nodes[e.Parent]) != "" && (len(p.byID) == 0 || !p.changing(e)) {
-			best = e
+		if p.folderID(p.Nodes[e.Parent]) == "" || (len(p.byID) != 0 && p.changing(e)) {
+			continue
 		}
+		for _, j := range batch {
+			if j.e == e || j.base.ID != "" && j.base.ID == p.slot(e).Base.ID {
+				continue pending
+			}
+		}
+		best = e
 	}
 	if best == nil {
 		return nil
@@ -48,6 +57,7 @@ func (p *pairStore) nextJob(now time.Time) *pairJob {
 	d := p.Nodes[best.Parent]
 	j := &pairJob{e: best, generation: best.generation, slot: s, directory: d, name: best.Name, dir: best.dir(),
 		parent: p.folderID(d), base: s.Base, reserved: s.Reserved, sent: s.Sent, size: best.size, inline: best.Inline}
+	j.path = p.relative(d, j.name)
 	for d.Ino != 1 {
 		j.ancestors = append(j.ancestors, p.slot(d).Base)
 		d = p.Nodes[d.Parent]
@@ -83,7 +93,6 @@ func (p *pairStore) publishOne(ctx context.Context) bool {
 		return false
 	}
 	if jobs := p.changeBatch(now); len(jobs) != 0 {
-		// A local unlink may still be waiting for this prefix.
 		err := p.barrier(true)
 		p.end()
 		if err != nil {
@@ -92,17 +101,36 @@ func (p *pairStore) publishOne(ctx context.Context) bool {
 		p.sendChanges(ctx, jobs)
 		return true
 	}
-	j := p.nextJob(now)
-	var path string
-	if j != nil {
-		path = p.relative(j.directory, j.name)
+	var batch []*pairJob
+	for len(batch) < 4 {
+		j := p.nextJob(now, batch...)
+		if j == nil {
+			break
+		}
+		batch = append(batch, j)
+		if p.RootID == "" || j.src != nil {
+			break
+		}
 	}
 	p.end()
-	if j == nil {
+	if len(batch) == 0 {
 		return false
 	}
+	p.prepareJobs(ctx, batch)
+	if len(batch) == 1 {
+		p.sendJob(ctx, batch[0])
+	} else {
+		parallel(len(batch), func(i int) { p.sendJob(ctx, batch[i]) })
+	}
+	return true
+}
+
+func (p *pairStore) sendJob(ctx context.Context, j *pairJob) {
 	if j.src != nil {
 		defer j.src.Close()
+	}
+	if f, ok := j.body.(*os.File); ok {
+		defer f.Close()
 	}
 	action, size := "UPDATE", j.size
 	if j.base.ID == "" {
@@ -113,19 +141,17 @@ func (p *pairStore) publishOne(ctx context.Context) bool {
 	}
 	ack, err := p.publish(ctx, j)
 	if err == nil || ctx.Err() == nil {
-		p.event("PUSH", action, path, "", size, err)
+		p.event("PUSH", action, j.path, "", size, err)
 	}
 	defer p.begin().end()
 	if err != nil {
 		if p.current(j) && ctx.Err() == nil {
 			p.retry(j.e, err)
 		}
-		return true
+		return
 	}
-	// The slot can now contain a newer save. Advance its Drive baseline,
-	// but never clear a newer generation's dirty bit.
 	if p.failure != nil || p.Nodes[j.directory.Ino] != j.directory || j.directory.Children[j.name] != j.slot {
-		return true
+		return
 	}
 	j.slot.Base, j.slot.Reserved, j.slot.Sent = ack, "", ""
 	var delta pairDelta
@@ -135,19 +161,20 @@ func (p *pairStore) publishOne(ctx context.Context) bool {
 		delta.node(j.e)
 	}
 	p.commit(delta)
-	return true
 }
 
 func (p *pairStore) worker(ctx context.Context) {
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
+	busy := false
 	for {
-		select {
-		case <-ctx.Done():
-		case <-ticker.C:
-		case <-p.changesReady:
-			// Let adjacent unlinks share the first trash batch.
-			time.Sleep(12 * time.Millisecond)
+		if !busy {
+			select {
+			case <-ctx.Done():
+			case <-ticker.C:
+			case <-p.changesReady:
+				time.Sleep(12 * time.Millisecond)
+			}
 		}
 		p.begin()
 		stopping := ctx.Err() != nil
@@ -161,8 +188,10 @@ func (p *pairStore) worker(ctx context.Context) {
 		if stopping {
 			return
 		}
+		busy = p.RootID != ""
 		for range 16 {
 			if ctx.Err() != nil || !p.publishOne(ctx) {
+				busy = false
 				break
 			}
 		}
@@ -170,133 +199,221 @@ func (p *pairStore) worker(ctx context.Context) {
 }
 
 func (p *pairStore) snapshot(j *pairJob) (io.Reader, string, error) {
-	// Blobs must be synced before ack. For immutable inline data, the
-	// attempted-hash commit forces that version before the network write.
 	if j.src != nil {
 		if err := j.src.Sync(); err != nil {
 			return nil, "", err
 		}
 	}
-	if j.size <= MiB {
-		b := j.inline
-		if j.src != nil {
-			b = make([]byte, j.size)
-			if _, err := io.ReadFull(j.src, b); err != nil {
-				return nil, "", err
-			}
+	if j.size > MiB {
+		if err := reserve(p.state, j.size); err != nil {
+			return nil, "", err
 		}
-		return bytes.NewReader(b), fmt.Sprintf("%x", md5.Sum(b)), nil
 	}
-	if err := reserve(p.state, j.size); err != nil {
-		return nil, "", err
-	}
-	f, err := os.CreateTemp(p.state, "snapshot-")
-	if err != nil {
-		return nil, "", err
-	}
-	h := md5.New()
-	if err = os.Remove(f.Name()); err == nil {
-		_, err = io.CopyN(io.MultiWriter(f, h), j.src, j.size)
-	}
-	if err == nil {
-		_, err = f.Seek(0, io.SeekStart)
-	}
-	if err != nil {
-		f.Close()
-		return nil, "", err
-	}
-	return f, fmt.Sprintf("%x", h.Sum(nil)), nil
+	return snapshot(p.state, j.src, j.size, j.inline)
 }
 
 func pairLocation(f item, id, name, parent string, dir bool) bool {
 	return f.ID == id && f.dir() == dir && f.at(parent, name)
 }
 
+func (d *drive) reserveJobs(ctx context.Context, jobs []*pairJob) error {
+	if len(jobs) == 0 {
+		return nil
+	}
+	var ids struct{ IDs []string }
+	path := fmt.Sprintf("%s/generateIds?count=%d&space=drive", files, len(jobs))
+	if err := d.request(ctx, "GET", path, nil, nil, decode(&ids)); err != nil {
+		return err
+	}
+	if len(ids.IDs) != len(jobs) {
+		return syscall.EIO
+	}
+	for i, id := range ids.IDs {
+		if id == "" || slices.Contains(ids.IDs[:i], id) {
+			return syscall.EIO
+		}
+	}
+	for i, j := range jobs {
+		j.reserved = ids.IDs[i]
+	}
+	return nil
+}
+
+func (d *drive) checkJobs(ctx context.Context, jobs []*pairJob) {
+	if len(jobs) == 0 {
+		return
+	}
+	targets := make([]driveTarget, len(jobs))
+	for i, j := range jobs {
+		targets[i] = driveTarget{j.parent, j.name}
+	}
+	m, err := d.listTargets(ctx, targets)
+	for i, j := range jobs {
+		f, found := m[targets[i]]
+		j.checkMatch(f, found, err)
+	}
+}
+
+func (j *pairJob) checkMatch(f item, found bool, err error) {
+	switch {
+	case err != nil:
+		j.err = err
+	case j.base.ID != "":
+		if !pairLocation(f, j.base.ID, j.name, j.parent, j.dir) || f.MD5Checksum != j.base.MD5Checksum {
+			j.err = syscall.ESTALE
+		}
+	case found:
+		j.err = syscall.EEXIST
+	}
+}
+
+func (p *pairStore) prepareJobs(ctx context.Context, batch []*pairJob) {
+	parents := make(map[string]func() (item, error))
+	var creates, updates []*pairJob
+	for _, j := range batch {
+		j.sum = "mkdir"
+		if !j.dir {
+			j.body, j.sum, j.err = p.snapshot(j)
+			if j.err != nil {
+				j.ancestors = nil
+				continue
+			}
+		}
+		for _, a := range j.ancestors {
+			if parents[a.ID] == nil {
+				parents[a.ID] = sync.OnceValues(func() (item, error) { return p.api.meta(ctx, a.ID) })
+			}
+		}
+		if j.base.ID == "" && j.reserved == "" {
+			creates = append(creates, j)
+		} else if j.base.ID != "" && j.sent == "" {
+			updates = append(updates, j)
+		}
+	}
+	ancestorErrors := make([]error, len(batch))
+	check := func(i int) {
+		j := batch[i]
+		for _, a := range j.ancestors {
+			f, err := parents[a.ID]()
+			if err == nil && (len(a.Parents) != 1 || !pairLocation(f, a.ID, a.Name, a.Parents[0], true)) {
+				err = syscall.ESTALE
+			}
+			if err != nil {
+				ancestorErrors[i] = err
+				return
+			}
+		}
+	}
+	preflight := func() {
+		if err := p.api.reserveJobs(ctx, creates); err != nil {
+			for _, j := range creates {
+				j.err = err
+			}
+		}
+		p.api.checkJobs(ctx, updates)
+	}
+	if p.RootID == "" {
+		check(0)
+		if ancestorErrors[0] == nil {
+			preflight()
+		}
+	} else {
+		parallel(len(batch)+1, func(i int) {
+			if i == len(batch) {
+				preflight()
+			} else {
+				check(i)
+			}
+		})
+	}
+	var pending []*pairJob
+	for i, j := range batch {
+		if err := ancestorErrors[i]; err != nil {
+			a, ok := err.(*rateLimit)
+			b, limited := j.err.(*rateLimit)
+			if !ok || !limited || a.until.After(b.until) {
+				j.err = errors.Join(err, j.err)
+			}
+		}
+		if j.err != nil || j.sent == "" {
+			continue
+		}
+		j.ack, j.err = p.recoverUpload(ctx, j)
+		if j.err == nil && j.ack.ID == "" && j.base.ID != "" {
+			pending = append(pending, j)
+		}
+	}
+	p.api.checkJobs(ctx, pending)
+	reserved := p.recordUploads(batch)
+	p.api.checkJobs(ctx, reserved)
+}
+
+func (p *pairStore) recoverUpload(ctx context.Context, j *pairJob) (item, error) {
+	id := cmp.Or(j.base.ID, j.reserved)
+	f, err := p.api.meta(ctx, id)
+	switch {
+	case errors.Is(err, syscall.ENOENT) && j.base.ID == "":
+	case err != nil:
+		return item{}, err
+	case !pairLocation(f, id, j.name, j.parent, j.dir):
+		return item{}, syscall.ESTALE
+	case j.dir || (f.MD5Checksum == j.sent && f.MD5Checksum == j.sum && f.Size == j.size):
+		return f, nil
+	case f.MD5Checksum == j.sent:
+		j.base = f
+	case j.base.ID == "" || f.MD5Checksum != j.base.MD5Checksum:
+		return item{}, syscall.ESTALE
+	}
+	return item{}, nil
+}
+
+func (p *pairStore) recordUploads(batch []*pairJob) []*pairJob {
+	defer p.begin().end()
+	var delta pairDelta
+	var creates []*pairJob
+	for _, j := range batch {
+		if j.err != nil || j.ack.ID != "" {
+			continue
+		}
+		if !p.current(j) {
+			j.err = syscall.EAGAIN
+			continue
+		}
+		j.slot.Base, j.slot.Reserved, j.slot.Sent = j.base, j.reserved, j.sum
+		delta.link(j.directory, j.name)
+		if j.base.ID == "" {
+			creates = append(creates, j)
+		}
+	}
+	if len(delta.Links) == 0 {
+		return nil
+	}
+	if err := p.commit(delta); err != nil {
+		for _, j := range batch {
+			j.err = err
+		}
+		return nil
+	}
+	return creates
+}
+
 func (p *pairStore) publish(ctx context.Context, j *pairJob) (item, error) {
-	var body io.Reader
-	sum := "mkdir"
-	var err error
-	if !j.dir {
-		body, sum, err = p.snapshot(j)
-		if err != nil {
-			return item{}, err
-		}
-		if f, ok := body.(*os.File); ok {
-			defer f.Close()
-		}
-	}
-	// Do not follow a folder ID moved outside this mount by someone else.
-	for _, a := range j.ancestors {
-		f, err := p.api.meta(ctx, a.ID)
-		if err != nil {
-			return item{}, err
-		}
-		if len(a.Parents) != 1 || !pairLocation(f, a.ID, a.Name, a.Parents[0], true) {
-			return item{}, syscall.ESTALE
-		}
-	}
-	if j.base.ID == "" && j.reserved == "" {
-		var ids struct{ IDs []string }
-		if err := p.api.request(ctx, "GET", files+"/generateIds?count=1&space=drive", nil, nil, decode(&ids)); err != nil {
-			return item{}, err
-		}
-		if len(ids.IDs) != 1 || ids.IDs[0] == "" {
-			return item{}, syscall.EIO
-		}
-		j.reserved = ids.IDs[0]
+	if j.err != nil || j.ack.ID != "" {
+		return j.ack, j.err
 	}
 	id := cmp.Or(j.base.ID, j.reserved)
-	// Reconcile a response lost to a timeout or crash. A name or a digest
-	// alone is never proof of ownership; require our exact Drive ID as well.
-	if j.sent != "" {
-		f, err := p.api.meta(ctx, id)
-		switch {
-		case errors.Is(err, syscall.ENOENT) && j.base.ID == "":
-			// Our reserved ID has not been created yet.
-		case err != nil:
-			return item{}, err
-		case !pairLocation(f, id, j.name, j.parent, j.dir):
-			return item{}, syscall.ESTALE
-		case j.dir || (f.MD5Checksum == j.sent && f.MD5Checksum == sum && f.Size == j.size):
-			return f, nil
-		case f.MD5Checksum == j.sent:
-			j.base = f
-		case j.base.ID == "" || f.MD5Checksum != j.base.MD5Checksum:
-			return item{}, syscall.ESTALE
-		}
-	}
-	if j.base.ID != "" {
-		m, err := p.api.list(ctx, j.parent, j.name)
-		if err != nil {
-			return item{}, err
-		}
-		if !pairLocation(m[j.name], id, j.name, j.parent, j.dir) || m[j.name].MD5Checksum != j.base.MD5Checksum {
-			return item{}, syscall.ESTALE
-		}
-	}
-	p.begin()
-	if !p.current(j) {
-		p.end()
-		return item{}, syscall.EAGAIN
-	}
-	j.slot.Base, j.slot.Reserved, j.slot.Sent = j.base, j.reserved, sum
-	var delta pairDelta
-	delta.link(j.directory, j.name)
-	err = p.commit(delta)
-	p.end()
-	if err != nil {
-		return item{}, err
-	}
 	var out item
+	var err error
 	if j.dir {
-		if err := p.api.checkVacant(ctx, j.parent, j.name); err != nil {
-			return item{}, err
+		if j.base.ID != "" {
+			if err := p.api.checkVacant(ctx, j.parent, j.name); err != nil {
+				return item{}, err
+			}
 		}
-		b, _ := json.Marshal(map[string]any{"id": id, "name": j.name, "mimeType": folder, "parents": []string{j.parent}})
-		err = p.api.request(ctx, "POST", files+"?fields="+fields, bytes.NewReader(b), map[string]string{"Content-Type": "application/json"}, decode(&out))
+		out, err = p.api.mkdir(ctx, j.parent, j.name, id)
 	} else {
 		j.base.Name = j.name
-		out, err = p.api.uploadReserved(ctx, j.base, j.parent, body, j.size, sum, j.size <= MiB, j.reserved)
+		out, err = p.api.uploadReserved(ctx, j.base, j.parent, j.body, j.size, j.sum, j.size <= MiB, j.reserved)
 	}
 	if err == nil && !pairLocation(out, id, j.name, j.parent, j.dir) {
 		err = syscall.ESTALE

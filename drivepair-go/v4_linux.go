@@ -8,11 +8,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -26,7 +27,6 @@ drivepair v4 get REMOTE NEW_LOCAL_FILE
 drivepair v4 pin [--mirror] REMOTE_DIRECTORY
 drivepair v4 {start|stop|status|push} REMOTE_DIRECTORY`
 
-// Catalogs and clean blocks are disposable. Neither points at a worktree.
 type catalog struct {
 	api     *drive
 	dir     string
@@ -58,23 +58,7 @@ func (c catalog) list(ctx context.Context, id string) (map[string]item, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := json.Marshal(m)
-	if err != nil {
-		return nil, err
-	}
-	f, err := os.CreateTemp(c.dir, ".catalog-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(b)
-	if err = errors.Join(err, f.Close()); err != nil {
-		return nil, err
-	}
-	if err = os.Rename(f.Name(), path); err != nil {
-		return nil, err
-	}
-	return m, nil
+	return m, writeJSON(path, m, false)
 }
 
 func (c catalog) resolve(ctx context.Context, path string) (item, error) {
@@ -113,12 +97,7 @@ func (c catalog) printDir(ctx context.Context, f item, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(m))
-	for name := range m {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(m)) {
 		child := m[name]
 		kind := "file"
 		switch {
@@ -136,18 +115,6 @@ func (c catalog) printDir(ctx context.Context, f item, out io.Writer) error {
 	return nil
 }
 
-func lockV4(dir, name string) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return nil, err
-	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
-		f.Close()
-		return nil, err
-	}
-	return f, nil
-}
-
 func (c catalog) stream(ctx context.Context, f item, offset, length int64, out io.Writer) error {
 	if f.dir() {
 		return syscall.EISDIR
@@ -162,35 +129,13 @@ func (c catalog) stream(ctx context.Context, f item, offset, length int64, out i
 	if length >= 0 && length < end-offset {
 		end = offset + length
 	}
-	lock, err := lockV4(c.dir, "blocks.lock")
+	lock, err := lockFile(c.dir, "blocks.lock", syscall.LOCK_EX)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	cache, err := newCache(filepath.Join(c.dir, "blocks"), 512*MiB)
-	if err != nil {
-		return err
-	}
-	cache.persistAccess = true
-	b := make([]byte, MiB)
-	for offset < end {
-		n, err := cache.read(ctx, c.api, f, offset, b[:min(end-offset, MiB-offset%MiB)])
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return io.ErrUnexpectedEOF
-		}
-		written, err := out.Write(b[:n])
-		if err != nil {
-			return err
-		}
-		if written != n {
-			return io.ErrShortWrite
-		}
-		offset += int64(n)
-	}
-	return nil
+	blocks := cache{dir: filepath.Join(c.dir, "blocks"), limit: 512 * MiB, persistAccess: true}
+	return blocks.writeRange(ctx, c.api, f, offset, end, out)
 }
 
 func pinName(path string) string {
@@ -200,8 +145,6 @@ func pinName(path string) string {
 
 type pinInfo struct{ Path, Key string }
 
-// Refuse to stage data on the legacy FUSE mount, or to follow symlinks
-// through an existing project into another directory.
 func nativePath(home, path string, create bool) (string, error) {
 	dir := home
 	parts := append([]string{"Drive"}, strings.Split(path, "/")...)
@@ -268,7 +211,7 @@ func (c catalog) pin(ctx context.Context, home, path string, f item, mirror bool
 	if err := os.MkdirAll(base, 0700); err != nil {
 		return err
 	}
-	lock, err := lockV4(base, "pins.lock")
+	lock, err := lockFile(base, "pins.lock", syscall.LOCK_EX)
 	if err != nil {
 		return err
 	}
@@ -389,7 +332,6 @@ func v4(args []string) error {
 	if err != nil {
 		return err
 	}
-	// Scope persistent catalogs and cached content to the login, including the root alias.
 	auth, err := os.ReadFile(filepath.Join(base, "auth.json"))
 	if err != nil {
 		return err

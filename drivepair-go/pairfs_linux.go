@@ -77,8 +77,6 @@ func (n *pairNode) Lookup(ctx context.Context, name string, out *fuse.EntryOut) 
 	return n.child(ctx, p.Nodes[s.Ino], out), 0
 }
 
-// Start the snapshot on first read, not open. An fd opened before a
-// rename must not seed Linux's directory cache with the old names.
 type pairDir struct {
 	n       *pairNode
 	entries []fuse.DirEntry
@@ -128,8 +126,6 @@ func (p *pairStore) changed(e *pairEntry) {
 	e.Attempts, e.LastError = 0, ""
 }
 
-// Cold opens share a verified whole-file download. Truncating opens skip it.
-// No file becomes authoritative before its contents and directory are durable.
 func (p *pairStore) ensure(ctx context.Context, e *pairEntry, trunc bool) error {
 	if err := p.ready(ctx, e); err != nil {
 		return err
@@ -142,7 +138,6 @@ func (p *pairStore) ensure(ctx context.Context, e *pairEntry, trunc bool) error 
 		return nil
 	}
 	path := p.blob(e.Ino)
-	// An interrupted fill/eviction may leave an unindexed clean file.
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -153,7 +148,6 @@ func (p *pairStore) ensure(ctx context.Context, e *pairEntry, trunc bool) error 
 	}
 	remote, modified := p.slot(e).Base, e.Modified
 	source := p.relative(p.Nodes[e.Parent], e.Name)
-	// Reserve space while unlocked so concurrent fills cannot overbook it.
 	inline := p.fitsInline(e, remote.Size)
 	if inline {
 		p.inline += int(remote.Size)
@@ -162,15 +156,13 @@ func (p *pairStore) ensure(ctx context.Context, e *pairEntry, trunc bool) error 
 		if err := p.api.download(ctx, remote, path); err != nil {
 			return nil, err
 		}
-		// The download already verified size and digest. For small files
-		// only the WAL needs a barrier, not the staging file.
 		if inline {
 			return os.ReadFile(path)
 		}
 		if err := os.Chtimes(path, time.Now(), modified); err != nil {
 			return nil, err
 		}
-		return nil, errors.Join(pairSync(path), pairSync(filepath.Dir(path)))
+		return nil, errors.Join(syncPath(path), syncPath(filepath.Dir(path)))
 	})
 	p.event("PULL", "DOWNLOAD", source, "", remote.Size, err)
 	if inline || err != nil {
@@ -330,7 +322,6 @@ func (p *pairStore) dispose(delta pairDelta, e *pairEntry) error {
 	}
 	blob := e != nil && e.blob()
 	err := p.barrier(blob)
-	// A durable unlink must precede removal of an external backing file.
 	if blob && err == nil {
 		os.Remove(p.blob(e.Ino))
 	}
@@ -457,8 +448,6 @@ func (n *pairNode) Rename(ctx context.Context, name string, parent fs.InodeEmbed
 				return syscall.EISDIR
 			}
 			p.detach(to, old)
-			// An editor's temporary inode replaces bytes, not the destination's
-			// Drive identity (including any unacknowledged upload).
 			to.setSlot(dest, dst)
 		}
 	}
@@ -468,7 +457,6 @@ func (n *pairNode) Rename(ctx context.Context, name string, parent fs.InodeEmbed
 	}
 	p.attach(to, dest, e)
 	if moving {
-		// No download or content upload for a metadata-only move.
 		e.generation++
 	} else {
 		modified := e.Modified

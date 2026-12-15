@@ -14,8 +14,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// edits prevents a new writer from opening between preflight and PATCH.
-// Don't let an existing writer's later Flush undo a rename or trash.
 func (n *node) writeParent(ctx context.Context, name string) (item, error) {
 	if n.v.maxWrite == 0 {
 		return item{}, syscall.EROFS
@@ -32,7 +30,6 @@ func (n *node) writeParent(ctx context.Context, name string) (item, error) {
 	if busy {
 		return item{}, syscall.EBUSY
 	}
-	// Recheck the binding of the immediate parent, even within the TTL.
 	return n.metadata(ctx, true)
 }
 
@@ -44,7 +41,6 @@ func (n *node) checkNew(ctx context.Context, name string) (item, error) {
 	return p, n.v.api.checkVacant(ctx, p.ID, name)
 }
 
-// An empty name asks whether a directory has any children.
 func (d *drive) checkVacant(ctx context.Context, parent, name string) error {
 	matches, err := d.list(ctx, parent, name)
 	if err != nil || len(matches) == 0 {
@@ -81,8 +77,6 @@ func (n *node) Rename(ctx context.Context, name string, parent fs.InodeEmbedder,
 	return n.change(ctx, name, to, dest, false)
 }
 
-// Lists can be stale. Recheck the exact ID at commit and use a conditional
-// update when the server supplies an ETag. Drive has no destination lock.
 func (d *drive) readForPatch(ctx context.Context, id string) (item, map[string]string, error) {
 	headers := map[string]string{"Content-Type": "application/json"}
 	var current item
@@ -95,8 +89,6 @@ func (d *drive) readForPatch(ctx context.Context, id string) (item, map[string]s
 	return current, headers, err
 }
 
-// Both writers issue the same metadata PATCH after their own preflight.
-// A missing destination is Trash, never a permanent delete.
 func (d *drive) patchEntry(ctx context.Context, f item, parent, name string, headers map[string]string) (item, error) {
 	q := url.Values{"fields": {fields}}
 	var update map[string]any
@@ -122,8 +114,6 @@ func (f item) at(parent, name string) bool {
 	return f.ID != "" && !f.Trashed && f.visible() && f.Name == name && len(f.Parents) == 1 && f.Parents[0] == parent
 }
 
-// A nil destination means Trash, never permanent deletion. Drive allows
-// duplicate names and has no atomic replace, so refuse occupied targets.
 func (n *node) change(ctx context.Context, name string, to *node, dest string, rmdir bool) syscall.Errno {
 	v := n.v
 	v.edits.Lock()
@@ -151,7 +141,6 @@ func (n *node) change(ctx context.Context, name string, to *node, dest string, r
 		return syscall.ESTALE
 	}
 
-	// A remote replacement must not inherit the user's rm/mv request.
 	var child *node
 	if in := n.GetChild(name); in != nil {
 		child = in.Operations().(*node)
@@ -214,8 +203,6 @@ func (n *node) change(ctx context.Context, name string, to *node, dest string, r
 	if result.ID != f.ID || result.Trashed != (to == nil) || (to != nil && (!result.at(parent, dest) || result.dir() != f.dir())) {
 		return syscall.EIO
 	}
-	// go-fuse moves the inode itself on success. Keep our Drive binding
-	// consistent, including later opens and metadata refreshes.
 	if child != nil {
 		child.mu.Lock()
 		child.f, child.parent, child.expires = result, parent, time.Now().Add(v.ttl)

@@ -28,7 +28,6 @@ func (n *node) Open(ctx context.Context, flags uint32) (fs.FileHandle, uint32, s
 	return n.open(ctx, flags)
 }
 
-// Writable opens, including Create, hold edits until the writer is registered.
 func (n *node) open(ctx context.Context, flags uint32) (fs.FileHandle, uint32, syscall.Errno) {
 	write := flags&syscall.O_ACCMODE != syscall.O_RDONLY
 	if write && n.v.maxWrite == 0 {
@@ -97,19 +96,8 @@ func (h *handle) stage(ctx context.Context, keep int64) error {
 			os.Remove(file.Name() + ".json")
 		}
 	}()
-	b := make([]byte, min(keep, MiB))
-	for off := int64(0); off < keep; {
-		n, e := v.cache.read(ctx, v.api, h.f, off, b[:min(MiB, keep-off)])
-		if e != nil {
-			return e
-		}
-		if n == 0 {
-			return syscall.EIO
-		}
-		if _, e = file.Write(b[:n]); e != nil {
-			return e
-		}
-		off += int64(n)
+	if e = v.cache.writeRange(ctx, v.api, h.f, 0, keep, file); e != nil {
+		return e
 	}
 	meta, _ := json.Marshal(map[string]any{"original": h.f, "parent": h.node.parent})
 	if e = os.WriteFile(file.Name()+".json", meta, 0600); e != nil {

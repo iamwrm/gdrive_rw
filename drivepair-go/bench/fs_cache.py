@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Kernel FUSE, mock Drive only. Measure directory walks and small cache fills."""
 import argparse
 import json
 import os
@@ -79,7 +78,6 @@ def run(args, home, mock):
 
 
 def check_mutations(mnt, wide, names, data):
-    # Reuse both listings across create, cross-directory moves and removal.
     tmp = mnt / '__pycache__'
     tmp.mkdir()
     probe = tmp / '.attrs.swp'

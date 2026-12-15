@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// The worktree holds the bytes. A job means "publish the latest stable
-// revision of this path", not "keep every intermediate save".
 type task struct {
 	Remove    bool `json:",omitempty"`
 	Local     stamp
@@ -48,33 +46,44 @@ func (p *project) loadQueue() (*uploadQueue, error) {
 	return q, nil
 }
 
-// Both index and queue are replaced atomically. Persist the acknowledged
-// index before removing jobs. A crash in between is repaired by reconcile.
 func (p *project) checkpoint(name string, data any) error {
-	b, err := json.Marshal(data)
+	return writeJSON(filepath.Join(p.state, name), data, true)
+}
+
+func syncPath(path string) error {
+	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(p.state, name)
-	f, err := os.OpenFile(path+".tmp", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	defer f.Close()
+	return f.Sync()
+}
+
+func writeJSON(path string, data any, durable bool) error {
+	dir := filepath.Dir(path)
+	var f *os.File
+	var err error
+	if durable {
+		f, err = os.OpenFile(path+".tmp", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	} else {
+		f, err = os.CreateTemp(dir, ".catalog-")
+	}
 	if err != nil {
 		return err
 	}
-	if _, err = f.Write(b); err == nil {
+	if !durable {
+		defer os.Remove(f.Name())
+	}
+	if err = json.NewEncoder(f).Encode(data); err == nil && durable {
 		err = f.Sync()
 	}
 	if err = errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	if err = os.Rename(path+".tmp", path); err != nil {
+	if err = os.Rename(f.Name(), path); err != nil || !durable {
 		return err
 	}
-	d, err := os.Open(p.state)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
+	return syncPath(dir)
 }
 
 func (q *uploadQueue) save() error {
@@ -218,7 +227,7 @@ func (q *uploadQueue) run(ctx context.Context, force bool) error {
 		fmt.Printf("batch: %d synced, %d pending\n", synced, len(q.jobs))
 		if !force {
 			break
-		} // drain pending kernel events before the next batch
+		}
 	}
 	return errors.Join(failures...)
 }

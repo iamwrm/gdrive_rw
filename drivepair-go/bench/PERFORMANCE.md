@@ -1,102 +1,50 @@
-# DrivePair 实测：本地开发与 Drive 交付是两个延迟指标
+# Tests and benchmarks
 
-EC2 东京区，m8i-flex.large，2 vCPU，7.6 GiB 可见内存，Linux 6.12，home 为 ext4。实测使用独立测试目录与真实 Google Drive，未替换用户正在使用的挂载。测试内容为合成项目，不代表所有项目或网络时段。以下时间均为墙钟时间，除非注明 CPU。
-
-## Workspace v3 追加实测
-
-下文第 1、2 节为升级前的 Workspace v2 基线。v3 只改本地工作区；原有 FUSE 挂载不切换为工作区。原始数据见 `results/workspace-v3-api.json`。同一 EC2、同规格合成项目，不同时间单轮测量，网络与磁盘均有波动；不是长期 SLA。
-
-| 指标 | v2 | v3 |
-|---|---:|---:|
-| 10 次 4 KiB 覆写 + fsync 整批前台时间 | 17.2 ms | 20.4 ms |
-| 同批从开始写到最终云端校验 | 5.983 s | 3.232 s |
-| 同批 Drive 请求，不含 OAuth | 3 | 2（meta + multipart） |
-| 新建 12 个 4 KiB 文件，不含初始 checkout 与 OAuth | 36 | 24（12 list + 12 multipart） |
-| 单个 64 MiB 新文件，前台写入 | 76.9 ms | 89.4 ms |
-| 64 MiB 从开始写到云端确认 | 8.142 s | 5.293 s |
-| 64 MiB worker CPU 时间 | 290 ms | 200 ms |
-| 64 MiB worker 额外磁盘写入 | 约 64 MiB | 约 64 MiB |
-| worker 进程峰值 RSS | 19.34 MiB | 17.47 MiB |
-
-前台耗时本轮没有改善；主要收益是后台延迟、请求数和 CPU。v3 在 6.2 s 空闲期没有全树校准、API 或磁盘写入。正常空闲全扫周期从 2 s 改成 300 s，理论频率降至 1/150；目录结构变化、溢出、重启会额外校准，watch 不可用时回退。ext4 上仍需大文件磁盘快照。新的持久化队列记录路径及版本，不保存每次编辑的字节历史。独立真实 Drive 测试：队列落盘后 SIGKILL，重启加载 18 个任务（1 个目录、17 个文件），13.02 s 清空并通过独立 checkout 校验；这是上传开始前的崩溃恢复，不等同于模拟所有网络中断。
-
-复现：按下方步骤构建，给 `bench/compare.py` 加 `--workspace-only`，给 `bench/live.py` 加 `--restart`。两者会在真实 Drive 创建测试目录并移至回收站。
-
-## 1 由上向下：用户等待什么？
-
-### A/B：同一批数据，不同访问路径
-
-`compare.py` 用同一源码构建的独立 FUSE 挂载（60 s 元数据 TTL，512 MiB 读缓存，256 MiB 写上限）和本地工作区，按顺序操作同一个临时 Drive 目录，12 个 4 KiB 文件。先完成 FUSE 测试再 checkout，不能视为严格相同的服务端缓存状态。
-
-| 操作 | FUSE | 工作区 | 解释 |
-|---|---:|---:|---|
-| 准备/首次取数据 | 完成挂载、列目录后首次读取 15.888 s | 整个 checkout 7.483 s | 两者各一次，起点不同；工作区一次下载全部内容，不是免费冷启动 |
-| 热读全部 12 个文件，20 次 p50 / p95 | 1.333 / 1.632 ms | 0.092 / 0.098 ms | p50 快 14.5 倍；两者均无网络 |
-| 同一打开的文件，4 KiB 覆写 + fsync，10 次 p50 / p95 | 2601 / 3414 ms | 1.523 / 2.702 ms | p50 前台快 1708 倍；持久性边界不同 |
-| 10 次写完，应用可继续 | 27.296 s | 17.2 ms | FUSE 等待 10 次上传；工作区只等本地盘 |
-| 从第一笔写到最后一版被 Drive 确认 | 27.296 s | 5.983 s | 约 4.56 倍；只交付最终一版，不保留 10 个云端版本 |
-| 新建 64 MiB 文件，单次 | 未测 | 前台 76.9 ms，云端 8.142 s | 其中 PUT 2.971 s，约 21.54 MiB/s，非持续网络带宽 |
-
-云端完成按 worker 收到符合校验和的响应并更新索引测量（25 ms 轮询），随后另用 Drive API 对照 13 个文件校验和，不包含其他设备的刷新延迟。重开同一文件、每次覆盖的另一组试验遇到 FUSE `ESTALE`，刚上传后立即读也遇到过；没有将错误算作快请求。成功样本先等待索引稳定 25 s，再用同一打开的描述符反复写；不代表旧挂载已解决重开问题。
-
-### 项目操作：原生 ext4 与开启上传的工作区
-
-每组 20 次，单位 ms，p50 / p95。工作区在后台向真实 Drive 写入另一批文件时测量。编辑和编译都在本地，非 FUSE。`worktree.py` 使用临时工程，结束删除，不把每次临时编译都上传。外部进程计时使用阻塞 wait + SIGALRM；此前的 Python 超时轮询会把短进程耗时向上取整，因此本轮替代早期数据。
-
-| 操作 | 原生 | 工作区 |
-|---|---:|---:|
-| 遍历并 stat（150 个源文件、两个入口文件） | 0.324 / 0.352 | 0.330 / 0.387 |
-| 读取 150 个源文件 | 0.533 / 0.555 | 0.528 / 0.611 |
-| 写 4 KiB、fsync、原子替换、回读 | 1.375 / 1.587 | 1.398 / 1.568 |
-| 模拟 swap：独占创建、8 次随机写和 inode 验证、fsync、删除 | 1.451 / 1.550 | 1.507 / 1.714 |
-| 创建并删除 32 个文件 | 0.582 / 0.646 | 0.586 / 0.684 |
-| Vim 无插件启动、真实 swap、preserve、保存退出 | 7.777 / 8.088 | 4.606 / 5.072 |
-| g++ 编译单个翻译单元，包含 50 个头文件 | 8.229 / 9.024 | 8.505 / 9.514 |
-| Python compileall -qf，50 个模块 | 26.706 / 27.068 | 26.483 / 26.918 |
-| LaTeX 入口和 50 个输入文件读取、7 个辅助文件写入 | 0.542 / 0.856 | 0.485 / 0.708 |
-
-进程启动和页缓存有噪声，不把工作区数值较小解读为快于原生。未安装 pdflatex，未测排版。另一个端到端批次：50 次原子替换同一路径 + 16 个新 Python 文件 + 1 个子目录，最终 17 个文件上传，16.82 s 清空待处理项；核对哈希，重新 checkout 验证，swap 未上传。样本量有限，p95 为最近秩，10 次时就是最大值；没有 p99 或长期可用性保证。
-
-## 2 由下向上：请求、工作量和资源
-
-`trace_linux.go` 仅在 `-tags drivepairbench` 构建中包裹 HTTP Transport，记录类别、状态码、耗时、请求体长度和读取响应体长度，不记录 URL、令牌或文件名。下列请求数不含 OAuth、测试驱动的建目录/复核/清理。请求次数不是 Google 配额单位。
-
-| 操作 | Drive 请求及实测耗时 |
-|---|---|
-| FUSE 冷读 12 个文件 | 12 次 Range GET（p50 972 ms）+ 12 次版本 GET（249 ms）= 24 次；块为 1 MiB，命中缓存则无请求 |
-| 工作区初始化 | 1 次目录元数据、1 次 list、12 次整文件 GET（p50 561 ms），共 14 次；另 1 次 OAuth。更多目录每目录至少一次 list，每页最多 1000 条 |
-| 旧路径 10 次覆盖 | 10 次版本 GET（262 ms）+ 10 次 PATCH 建会话（761 ms）+ 10 次 PUT（1448 ms）。p50 不可直接相加等于端到端 p50 |
-| 新路径 10 次覆盖 | 1 次 GET + 1 次 PATCH + 1 次 PUT，另 1 次 OAuth；上传文件内容从 40 KiB 降至 4 KiB，Drive HTTP 请求从 30 降至 3 |
-| 新建 64 MiB | 1 次同名 list（248 ms）+ 1 次 POST 会话（799 ms）+ 1 次整文件 PUT（2971 ms） |
-| 稳定无变化 | 6.2 s 内无 API 请求，无 worker 磁盘写入；扫描没有停止 |
-
-**工作模型。** 前台由本机内核和 ext4 处理。后台每批结束后等 2 秒，连续两次观察到相同 inode/大小/mtime/ctime 才上传；空闲时通常先等 2–4 秒，再排队和传输。单项目最多 4 个文件并发，目录串行，进程内 API 槽 8 个；失败按批退避，上限 60 秒。相同内容可通过哈希跳过。上传不是块级增量：改一个字节也可能重传整文件。新目录通常 1 次 list + 1 次 POST，空文件用 multipart；冲突、分页和重试另计。没有把多文件打包成一个请求。
-
-**资源实测。** 由 `/proc` 测 worker，不含前台、内核页缓存和其他进程。小项目启动时 RSS 12.1 MiB，上传后约 19.1 MiB，峰值 19.34 MiB。64 MiB 文件对应 worker 约 290 ms CPU 时间及 64 MiB 额外写入，另有前台原文件写入。`read_bytes=0` 表示命中页缓存，不表示不读取文件。每个 worker 独立，内存不是固定上限。快照写入时做一次 MD5，上传函数在发送前又读快照计算一次 MD5。状态索引每个有变更的批次整份写出并原子替换。
-
-**空闲扫描扩展性。** `BenchmarkCleanScan` 在热缓存下，每 100 个空文件一个目录，预建已确认索引，每档两组各 10 次，包含遍历、stat 和与前次索引对比，不含造数据。Go 分配量是每次累计分配，并非 RSS。
-
-| 文件数 | 每次耗时 | 每次累计分配 | 每 2 s + 扫描耗时内的扫描时间占比（非 CPU 使用率） |
-|---:|---:|---:|---:|
-| 1,000 | 1.78–1.83 ms | 0.77 MiB | 约 0.09% |
-| 10,000 | 23.58–23.98 ms | 7.25 MiB | 约 1.2% |
-| 50,000 | 128.83–131.58 ms | 34.49 MiB | 约 6.1% |
-
-**容量规划（推算，不是实测）**：每个工作区需整个项目 + 最大四个同时上传文件的大小 + 索引、构建输出及余量。1 GiB = 16 × 64 MiB，至少 1.25 GiB 数据与快照空间。若全是新文件且父目录存在，约 48 次 Drive 请求，上传 1 GiB 有效载荷，快照再写约 1 GiB。初始 checkout 已存在的同一扁平目录约 18 次请求。不要用单次 PUT 吞吐乘 4 推算并发带宽。若频繁编辑的文件很多，积压期间本地文件是唯一最新版本。`status` 检查本地与已确认索引，不轮询云端。目录需单写者，不同步远端删除和重命名，远端编辑不会自动拉取。
-
-## 复现
-
-Linux，有已授权读写的 `~/.drivepair/auth.json`；后两个 live 测试会创建独立 Drive 文件夹并在结束移到回收站，64 MiB 仍占用回收站空间。测试使用隔离 HOME，不要在已有项目上直接跑写入测试。
+Run from `drivepair-go/` on Linux. The local tests use simulated Drive responses and need no Google account.
 
 ```sh
-mkdir -p /tmp/dpbench
-cd /path/to/drivepair-go
-go build -o /tmp/dpbench/drivepair .
-go build -tags drivepairbench -o /tmp/dpbench/traced .
-go test -run '^$' -bench BenchmarkCleanScan -benchtime=10x -count=2
-python3 bench/worktree.py "$HOME"
-python3 bench/live.py /tmp/dpbench/drivepair --create-disposable-drive-folder
-python3 bench/compare.py /tmp/dpbench/traced --create-disposable-drive-folder
+go mod verify
+go vet ./...
+go test ./...
+go test -race ./...
+go test -run '^$' -bench BenchmarkCleanScan
+python3 bench/worktree.py /tmp
 ```
 
-结果见 `results/baseline-v2.json`、`results/workspace-v2.json`、`results/compare.json`、`results/scan.txt`。下一步优先考虑文件事件驱动加周期校准，以及对独立文件并行 checkout；保留云端确认时间和积压量作为单独指标。
+The race detector needs a C compiler. `worktree.py` creates and removes a temporary project. Never run it inside a live mount or synced folder. To exercise the kernel mount with `/dev/fuse` and `fusermount3`:
+
+```sh
+DRIVEPAIR_FUSE_TEST=1 go test -count=1 -run '^TestKernel' .
+```
+
+## Simulated Drive, real FUSE
+
+```sh
+DRIVEPAIR_BENCH_HOST=your-ssh-alias sh bench/fs-ec2.sh
+```
+
+Use a trusted Linux x86-64 host with `~/.drivepair/`, ext4, FUSE 3 and Python 3.11+. Run from a clean checkout: the script sends all top-level `*.go` files, including untracked ones, plus module files and selected scripts. It leaves the report and test directories under `~/.drivepair/bench/` on the host. The default run uses a loopback server, not Google.
+
+In one [10-file removal run](results/pair-fs-auto-ec2.json) with an artificial 507 ms base delay, `mount` took 22.79 s. `fs --my-drive` returned in 10.4 ms and finished in 3.17 s. An edit returned in 1.24 ms but took 4.22 s to finish, versus 1.55 s for `mount`. Completion times include foreground time. The delays and quotas are model inputs, not Google measurements.
+
+Other recorded runs: [pinning and concurrent writes](results/pair-fs-tune-ec2.json), [directory caching](results/pair-fs-cache-ec2.json), [journal recovery](results/pair-fs-wal-ec2.json) and [cost by feature](results/pair-fs-ablation-ec2.json). These describe the tested builds, not the current checkout.
+
+## Live Drive tests
+
+**These commands modify Drive.** Use a disposable account with write access. The scripts create test folders and attempt to move them to Trash afterward. Verify cleanup if interrupted. Adding `--create-disposable-drive-folder` to `fs-ec2.sh` also runs a live test using the server's credentials.
+
+```sh
+go build -o drivepair .
+python3 bench/live.py ./drivepair --create-disposable-drive-folder --restart
+go build -tags drivepairbench -o /tmp/drivepair-traced .
+python3 bench/compare.py /tmp/drivepair-traced --create-disposable-drive-folder --workspace-only
+```
+
+### 工作区实测：本地保存与云端确认
+
+东京 EC2 上的两次独立测试，使用真实 Google Drive 和合成项目。云端耗时从开始写入算起，已包含前台时间。
+
+| 操作 | [V2](results/compare.json) 前台 / 云端 | [V3](results/workspace-v3-api.json) 前台 / 云端 |
+| --- | --- | --- |
+| 10 次 4 KiB 覆写并同步 | 17.2 ms / 5.983 s | 20.4 ms / 3.232 s |
+| 新建 64 MiB 文件 | 76.9 ms / 8.142 s | 89.4 ms / 5.293 s |

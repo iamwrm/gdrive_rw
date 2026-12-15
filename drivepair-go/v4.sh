@@ -1,9 +1,8 @@
-# Optional interactive helpers for Bash and Zsh. Source this file; no cd hook.
 dp4() { "$HOME/.drivepair/drivepair" v4 "$@"; }
 
 dcd() {
     if [ "$#" -ne 1 ] || [ -z "$1" ]; then
-        printf '%s\n' 'usage: dcd MyDrive/relative/project' >&2
+        printf '%s\n' 'usage: dcd PROJECT_PATH' >&2
         return 2
     fi
     local rel=${1#/}

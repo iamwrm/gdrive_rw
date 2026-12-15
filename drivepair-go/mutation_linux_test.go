@@ -21,7 +21,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Exercise Drive ID and parent semantics; no live transport or credentials.
 type changeMock struct {
 	mu      sync.Mutex
 	objects map[string]item

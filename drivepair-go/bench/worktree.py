@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Measure foreground latency. Only run writes in a disposable local subtree."""
 import argparse
 import json
 import math
@@ -26,8 +25,6 @@ def run(root, rounds, files):
                              p95_ms=round(sorted(samples)[math.ceil(.95 * count) - 1], 3))
 
     def command(*args):
-        # wait(timeout=...) polls with exponential sleeps on some Python versions,
-        # rounding sub-50 ms compiler/editor measurements up to polling buckets.
         def timeout(*_):
             raise TimeoutError(args[0])
         original = signal.signal(signal.SIGALRM, timeout)
