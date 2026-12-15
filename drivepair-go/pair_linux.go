@@ -73,6 +73,7 @@ type pairStore struct {
 	// not the final reply barrier. Hot reads need only mu. Neither
 	// lock spans a network request.
 	writer, mu sync.Mutex
+	historyMu  sync.Mutex
 	pairIndex
 	order        list.List
 	byID         map[string][]*pairChange
@@ -450,6 +451,7 @@ func pairMount(dir string, p *pairStore) (*fuse.Server, error) {
 	opts.Name = "drivepair-fs"
 	if p.RootID != "" {
 		opts.Name = "drivepair-auto"
+		opts.ExtraCapabilities |= fuse.CAP_IOCTL_DIR
 	}
 	opts.FsName = "DrivePair-local"
 	opts.Options = []string{"nosuid", "nodev", "noexec", "default_permissions"}
@@ -457,6 +459,7 @@ func pairMount(dir string, p *pairStore) (*fuse.Server, error) {
 }
 
 func init() {
+	historyCommand = runHistory
 	pairCommand = runPair
 	pinCommand = runPin
 }

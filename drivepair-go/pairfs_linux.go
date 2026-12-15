@@ -152,6 +152,7 @@ func (p *pairStore) ensure(ctx context.Context, e *pairEntry, trunc bool) error 
 		return p.commit(edits(e))
 	}
 	remote, modified := p.slot(e).Base, e.Modified
+	source := p.relative(p.Nodes[e.Parent], e.Name)
 	// Reserve space while unlocked so concurrent fills cannot overbook it.
 	inline := p.fitsInline(e, remote.Size)
 	if inline {
@@ -171,6 +172,7 @@ func (p *pairStore) ensure(ctx context.Context, e *pairEntry, trunc bool) error 
 		}
 		return nil, errors.Join(pairSync(path), pairSync(filepath.Dir(path)))
 	})
+	p.event("PULL", "DOWNLOAD", source, "", remote.Size, err)
 	if inline || err != nil {
 		os.Remove(path)
 	}
@@ -377,6 +379,7 @@ func (n *pairNode) remove(ctx context.Context, name string, dir bool) syscall.Er
 	delta := edits(d)
 	if p.RootID != "" && s.Base.ID != "" {
 		p.schedule(&delta, s.Base, 0, "")
+		delta.Change.Source = p.relative(d, name)
 	}
 	delta.link(d, name)
 	return errno(p.dispose(delta, e))
@@ -476,6 +479,8 @@ func (n *pairNode) Rename(ctx context.Context, name string, parent fs.InodeEmbed
 	delta := edits(e, from)
 	if moving {
 		p.schedule(&delta, s.Base, to.Ino, dest)
+		delta.Change.Source = p.relative(from, name)
+		delta.Change.Target = p.relative(to, dest)
 	}
 	if from != to {
 		delta.node(to)

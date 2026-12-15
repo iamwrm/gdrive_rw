@@ -1,5 +1,49 @@
 # Local-first My Drive (Linux x86-64, experimental)
 
+## Local sync history
+
+```sh
+drivepair history                  # last 50 matches, oldest first
+drivepair history -n 200 --push
+drivepair history --pull --since 24h
+drivepair history --failed
+drivepair history -n 0 -f          # follow new events only
+```
+
+The updated My Drive mount records events from installation onward, not
+past activity or the activity of other clients. No extra Drive requests.
+Times are local to the CLI. Paths are quoted relative to the mount.
+PUSH covers CREATE, UPDATE, MKDIR, RENAME, MOVE and TRASH. OK means a
+Drive acknowledgement or a confirmed earlier result, not just a local save.
+PULL includes verified cold downloads (including pin), REFRESH replacements
+and METADATA changes without a download. Cache hits are not events.
+Sizes describe file versions, not network traffic. Non-OK attempts include
+CONFLICT, BUSY, RETRY and FAILED; use `fs --my-drive --status` for current
+pending work. A later success does not erase a failed attempt.
+
+The local-only command also works unmounted. It reads two generations of
+`~/.drivepair/fs-auto-v1/history.jsonl` (4 MiB each, mode 0600). Names,
+sizes and times are **not encrypted**. No file contents, credentials or
+raw errors are logged. This is best-effort diagnostic history, not a recovery
+journal: a crash, disk error or rotation can lose events. No output means
+no matching recorded events. Following reads local files, not Drive.
+
+## Manual file refresh
+
+Run `drivepair refresh` for `~/DriveRW`, or `drivepair refresh MOUNT_ROOT`.
+Both the CLI and the running My Drive mount need refresh support.
+There is no polling. Each invocation lists the parents of known ordinary files
+and checks their Drive IDs, versions and checksums. Changed cached or pinned
+files are downloaded and verified before the old copy is retired. Uncached
+files remain lazy. Reopen files after refreshing.
+
+This is not namespace synchronization: it does not import new names or
+apply remote deletions, moves or replacements with different IDs.
+Close editors and check for zero pending writes first. A nonzero exit can
+mean a partial refresh: busy or ambiguous files are not overwritten;
+previous successful updates remain durable. Retry after resolving conflicts.
+
+
 This is a separate opt-in mode, **not** an upgrade of the running `mount`, V4 pins, or the [exclusive subfolder prototype](FS.md). No new service, login script or automatic install. The EC2 tests used a loopback Drive simulator and real Linux FUSE, not a live account. Start with a dedicated disposable account. This mode can change and trash remote objects. Do not run multiple writers, overlap workspaces or point a bulk scanner at it.
 
 **Latest measurements:** [EC2 tuning and ablations](TUNING.md). The table below records the original implementation. The tuned build overlaps up to 16 cold pin requests and wakes the publisher early for metadata changes, without changing the write-back durability policy.

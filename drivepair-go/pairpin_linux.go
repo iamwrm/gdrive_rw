@@ -17,6 +17,13 @@ const pinAttr = "user.drivepair.pin"
 // Use the open directory's mount ID, not a path prefix or a marker file.
 // Never create an xattr on an unrelated filesystem after an unmount.
 func runPin(cmd string, args []string) error {
+	if cmd == "refresh" && len(args) == 0 {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		args = []string{home + "/DriveRW"}
+	}
 	if len(args) != 1 {
 		return fmt.Errorf("usage: drivepair %s DIRECTORY", cmd)
 	}
@@ -36,6 +43,9 @@ func runPin(cmd string, args []string) error {
 	prefix := fmt.Sprintf("%d ", st.Mnt_id)
 	for _, m := range strings.Split(string(mounts), "\n") {
 		if strings.HasPrefix(m, prefix) && strings.Contains(m, " - fuse.drivepair-auto DrivePair-local ") {
+			if cmd == "refresh" {
+				return refreshFD(fd)
+			}
 			if err = unix.Fsetxattr(fd, pinAttr, []byte(cmd), 0); err != nil {
 				return fmt.Errorf("%s failed; check status and retry: %w", cmd, err)
 			}

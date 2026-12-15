@@ -14,13 +14,14 @@ import (
 // means trash. Parent inode numbers let a move target an offline mkdir
 // whose Drive ID has not been assigned yet.
 type pairChange struct {
-	Seq, Parent uint64
-	Name        string
-	Base        item
-	Attempts    int
-	Due         time.Time
-	LastError   string
-	link        *list.Element
+	Seq, Parent    uint64
+	Name           string
+	Base           item
+	Attempts       int
+	Due            time.Time
+	LastError      string
+	Source, Target string `json:",omitempty"`
+	link           *list.Element
 }
 
 // The WAL owns Changes. Rebuild these two indexes in sequence order on
@@ -113,7 +114,20 @@ func (p *pairStore) sendChanges(ctx context.Context, jobs []changeJob) {
 	var ds []pairDelta
 	for _, j := range jobs {
 		if j.err == nil || ctx.Err() == nil {
-			ds = append(ds, p.finishChange(j.change, j.ack, j.err))
+			c := j.change
+			action := "TRASH"
+			if c.Parent != 0 {
+				action = "RENAME"
+				if len(c.Base.Parents) == 1 && c.Base.Parents[0] != j.parent {
+					action = "MOVE"
+				}
+			}
+			source, target := c.Source, c.Target
+			if source == "" {
+				source, target = c.Base.Name, c.Name
+			}
+			p.event("PUSH", action, source, target, -1, j.err)
+			ds = append(ds, p.finishChange(c, j.ack, j.err))
 		}
 	}
 	p.commit(ds...)

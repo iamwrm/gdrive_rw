@@ -161,6 +161,7 @@ func login(args []string) error {
 }
 
 var pinCommand = func(string, []string) error { return errors.New("pin requires Linux") }
+var historyCommand = func([]string) error { return errors.New("history requires Linux") }
 var pairCommand = func([]string) error { return errors.New("fs requires Linux") }
 
 func run() error {
@@ -177,13 +178,15 @@ func run() error {
 			return workspace(os.Args[2:])
 		case "mount":
 			return mount(os.Args[2:])
-		case "pin", "unpin":
+		case "pin", "unpin", "refresh":
 			return pinCommand(os.Args[1], os.Args[2:])
+		case "history":
+			return historyCommand(os.Args[2:])
 		case "fs":
 			return pairCommand(os.Args[2:])
 		}
 	}
-	return errors.New("usage: drivepair login [options] user@server | mount [options] DIRECTORY | workspace | v4 | fs | pin PATH | unpin PATH | version")
+	return errors.New("usage: drivepair login [options] user@server | mount [options] DIRECTORY | workspace | v4 | fs | pin PATH | unpin PATH | refresh | history | version")
 }
 func main() {
 	if err := run(); err != nil {

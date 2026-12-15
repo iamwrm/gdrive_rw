@@ -191,6 +191,47 @@ def sample(binary, variant, count, scale):
 def verify(binary):
     out = {}
     with fixture(binary, 'tiny') as (opts, home, m):
+        def refresh(ok=True):
+            res = command(opts, home, 'refresh', home / 'mnt', check=False)
+            assert (res.returncode == 0) == ok, res
+        (home / 'mnt').mkdir()
+        refresh(False)
+        m.put('inner', 'inner', 'folder', b'old')
+        with mounted(opts, home, m) as (root, _):
+            doc, inner = root / 'doc', root / 'folder/inner'
+            assert doc.read_bytes() == b'original\n'
+            command(opts, home, 'pin', root / 'folder')
+            assert inner.read_bytes() == b'old'
+            m.put('inner', 'inner', 'folder', b'new')
+            m.put('doc', 'doc', ROOT, b'remote content')
+            with doc.open('rb') as held:
+                refresh(False)
+                assert held.read() == b'original\n'
+            refresh()
+            assert doc.read_bytes() == b'remote content'
+            assert inner.read_bytes() == b'new'
+            m.put('unread', 'unread', ROOT, b'new cold content')
+            refresh()
+            assert (root / 'unread').read_bytes() == b'new cold content'
+            m.put('inner', 'inner', 'folder', b'bad')
+            m.content['inner'] = b'xxx'
+            refresh(False)
+            assert inner.read_bytes() == b'new'
+            m.put('inner', 'inner', 'folder', b'new')
+            m.offline = True
+            doc.write_bytes(b'pending')
+            refresh(False)
+            assert doc.read_bytes() == b'pending'
+        m.offline = True
+        with mounted(opts, home, m) as (root, _):
+            assert (root / 'folder/inner').read_bytes() == b'new'
+        log = command(opts, home, 'history', '--pull', '--since', '24h').stdout
+        assert 'REFRESH' in log and 'METADATA' in log and 'DOWNLOAD' in log and 'PUSH' not in log
+        assert 'FAILED' in command(opts, home, 'history', '--failed').stdout
+        assert len(command(opts, home, 'history', '-n', '1').stdout.splitlines()) == 1
+        assert not command(opts, home, 'history', '--since', '1ns').stdout
+        out['refresh'] = 'open file, pin, checksum failure and offline replay'
+    with fixture(binary, 'tiny') as (opts, home, m):
         m.put('sub', 'sub', 'folder', None)
         m.put('nested', 'nested', 'sub', b'pin me')
         with mounted(opts, home, m) as (root, proc):
@@ -266,6 +307,10 @@ def verify(binary):
             assert m.calls['metadata_commits'] == 6 and m.calls['media'] == 1
             assert not any(x['name'].endswith('.swp') for x in m.objects.values())
             assert (root / 'fresh/last').read_bytes() == b'bytes'
+        log = command(opts, home, 'history', '--push').stdout
+        assert 'PULL' not in log and '.swp' not in log
+        assert 'MOVE' in log and '"middle" -> "fresh/last"' in log
+        assert all(op in log for op in ('RENAME', 'TRASH', 'MKDIR', 'UPDATE'))
         out['offline'] = 'six ordered metadata actions + mkdir + replacement + private swap across SIGKILL'
 
     with fixture(binary, 'auto') as (opts, home, m):
@@ -291,6 +336,8 @@ def verify(binary):
             wait(lambda: 'attempts=1' in status(opts, home), 6)
             assert not m.objects['conflict'].get('trashed') and m.calls['metadata_commits'] == 2
         out['lost_ack_duplicate_commits'] = 0
+        log = command(opts, home, 'history', '--failed', '--push').stdout
+        assert 'CONFLICT' in log and '"conflict"' in log and ' OK ' not in log
         out['conflict_pending'] = True
 
     # A failed pin may have requests in flight but must not start the

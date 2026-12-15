@@ -93,6 +93,10 @@ func (p *pairStore) publishOne(ctx context.Context) bool {
 		return true
 	}
 	j := p.nextJob(now)
+	var path string
+	if j != nil {
+		path = p.relative(j.directory, j.name)
+	}
 	p.end()
 	if j == nil {
 		return false
@@ -100,7 +104,17 @@ func (p *pairStore) publishOne(ctx context.Context) bool {
 	if j.src != nil {
 		defer j.src.Close()
 	}
+	action, size := "UPDATE", j.size
+	if j.base.ID == "" {
+		action = "CREATE"
+	}
+	if j.dir {
+		action, size = "MKDIR", -1
+	}
 	ack, err := p.publish(ctx, j)
+	if err == nil || ctx.Err() == nil {
+		p.event("PUSH", action, path, "", size, err)
+	}
 	defer p.begin().end()
 	if err != nil {
 		if p.current(j) && ctx.Err() == nil {
